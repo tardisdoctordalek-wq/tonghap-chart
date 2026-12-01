@@ -11,6 +11,7 @@
   · 기본 정보 하단에 "도수의뢰" 체크박스 추가 (체크 시 입력란·출력창 활성화, 모드 전환 시 초기화)
   · 치료동선-치료플랜 사이에 도수의뢰 입력 카드 배치: 진행상병(S/M/상관없음), 실비보험(있음/없음/모름→확인해야함), TA진행 자동 표시(자보 O / 건보 X), 치료 요청 내용, 권장코스·총 진행(미입력 시 기본 '상담부탁드립니다.')
   · 환자차트-메모 사이에 도수의뢰 출력창 및 복사 버튼 추가: 상단 헤더 (도수의뢰-자보입원/자보통원/건보입원/건보통원), [X-ray] 기존 XR 표기 연동(입원 자동 chest PA 제외)
+- 한글 IME 창 전환·포커스 이동 시 마지막 조합 글자 유실 자동 복구 로직 추가 (기존 스페이스바 권장 경고 문구 제거)
 -->
 <!--
 [261127 업데이트]
@@ -267,6 +268,7 @@
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">도수의뢰 양식 — (도수의뢰-자보입원/자보통원/건보입원/건보통원), 진행상병(S/M/상관없음), 실비보험(있음/없음/모름→확인해야함), TA진행 자동(O/X), XR 자동 연동(chest PA 제외), 권장코스·총 진행 입력(기본: 상담부탁드립니다.)</li>
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;margin-top:4px;">✦ 버그 수정</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--red);">페이지 제목(&lt;title&gt;)에 이전 날짜가 남아있던 누락 수정</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--red);">한글 입력 중 창 전환·포커스 이동 시 마지막 조합 글자가 사라지는 IME 유실 자동 복구 로직 추가 (스페이스바 안내 문구 제거)</li>
     </ul>
     <div style="height:10px;"></div>
 
@@ -417,7 +419,7 @@
   <div class="card-title">기본 정보</div>
   <div class="row">
     <div class="fg">
-      <div class="lbl">이름 <span style="color:var(--yellow);font-size:10px;">(입력 후 스페이스바 한 번 눌러주세요 — 창 전환 시 마지막 글자 유실 방지)</span></div>
+      <div class="lbl">이름</div>
       <input type="text" id="patientName" placeholder="홍길동" oninput="render()">
     </div>
     <div class="fg">
@@ -431,7 +433,7 @@
   </div>
   <div class="row" style="margin-top:14px;">
     <div class="fg">
-      <div class="lbl">담당한의사 <span style="color:var(--text3);font-size:10px;">(메모 복사에 사용, 자동 저장됨)</span> <span style="color:var(--yellow);font-size:10px;">— 입력 후 스페이스바 한 번 눌러주세요</span></div>
+      <div class="lbl">담당한의사 <span style="color:var(--text3);font-size:10px;">(메모 복사에 사용, 자동 저장됨)</span></div>
       <input type="text" id="doctorName" placeholder="예) 김민재" oninput="localStorage.setItem('doctorName',this.value);render()">
     </div>
   </div>
@@ -1475,7 +1477,7 @@ function toggleXrNone(){
     }
     Object.keys(xrState).forEach(k=>delete xrState[k]);
     document.querySelectorAll('#xrGrid .xr-chip:not(.locked)').forEach(el=>{const o=el.querySelector('.side-badge');if(o)o.remove();el.classList.remove('active');});
-    if(customInput) customInput.value='';
+    if(customInput){customInput.value='';if(typeof imeGuardMap!=='undefined')imeGuardMap.delete(customInput);}
     grid.style.opacity='.4';grid.style.pointerEvents='none';
     if(customInput){customInput.disabled=true;customInput.style.opacity='.4';}
   } else {
@@ -2979,7 +2981,7 @@ function resetDosuState(){
   dosuEnabled=false; dosuDisease=''; dosuSilbi='';
   updateDosuCheckUI();
   document.querySelectorAll('#dosuDiseaseGroup .act-chip, #dosuSilbiGroup .act-chip').forEach(c=>c.classList.remove('active'));
-  ['dosuNote','dosuCourse','dosuTotal'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  ['dosuNote','dosuCourse','dosuTotal'].forEach(id=>{const el=document.getElementById(id);if(el){el.value='';if(typeof imeGuardMap!=='undefined')imeGuardMap.delete(el);}});
 }
 function buildDosuLines(){
   const name=document.getElementById('patientName').value.trim()||'OOO';
@@ -3085,6 +3087,7 @@ function render(){
 function doCopy(text, btn, origLabel){
   function fallback(){
     const ta=document.createElement('textarea');
+    ta.setAttribute('data-copy-tmp','1');
     ta.value=text;ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0;';
     document.body.appendChild(ta);ta.focus();ta.select();
     try{document.execCommand('copy');}catch(e){}
@@ -3095,9 +3098,9 @@ function doCopy(text, btn, origLabel){
     navigator.clipboard.writeText(text).then(()=>{btn.textContent='✓ 복사됨!';setTimeout(()=>btn.textContent=origLabel,1500);}).catch(()=>fallback());
   } else { fallback(); }
 }
-function copyChart(){const t=buildLines().map(l=>l.text).join('\n');const b=document.querySelector('.btn-copy');doCopy(t,b,'치료플랜 복사');}
-function copyChartNote(){const t=buildChartNote().map(l=>l.text).join('\n');const b=document.getElementById('btnChart');doCopy(t,b,'환자차트 복사');}
-function copyDosu(){const t=buildDosuLines().map(l=>l.text).join('\n');const b=document.getElementById('btnDosu');doCopy(t,b,'도수의뢰 복사');}
+function copyChart(){flushAllImeGuards();const t=buildLines().map(l=>l.text).join('\n');const b=document.querySelector('.btn-copy');doCopy(t,b,'치료플랜 복사');}
+function copyChartNote(){flushAllImeGuards();const t=buildChartNote().map(l=>l.text).join('\n');const b=document.getElementById('btnChart');doCopy(t,b,'환자차트 복사');}
+function copyDosu(){flushAllImeGuards();const t=buildDosuLines().map(l=>l.text).join('\n');const b=document.getElementById('btnDosu');doCopy(t,b,'도수의뢰 복사');}
 // ── 메모 ── TA: 경(수상일+21일)담당한의사/추나여부/첩약명3-1(초진일+7일) / GB: 담당한의사만
 function buildMemo(){
   const doctor=document.getElementById('doctorName')?.value.trim()||'담당한의사';
@@ -3118,7 +3121,139 @@ function buildMemo(){
   const dateStr=`${dueD.getMonth()+1}.${dueD.getDate()}`;
   return `${prefix}${doctor}/${chunnaLabel}/${herbName}3-1(${dateStr})`;
 }
-function copyMemo(){const t=buildMemo();const b=document.getElementById('btnMemo');doCopy(t,b,'메모 복사');}
+function copyMemo(){flushAllImeGuards();const t=buildMemo();const b=document.getElementById('btnMemo');doCopy(t,b,'메모 복사');}
+
+// ── 한글 IME 창 전환·포커스 이동 시 마지막 조합 글자 유실 자동 복구 ──
+const imeGuardMap=new WeakMap();
+let lastImeTarget=null;
+function isImeTarget(el){
+  if(!el||el.dataset?.copyTmp) return false;
+  return el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&(!el.type||el.type==='text'));
+}
+function tryRestoreIme(el, forceCheck){
+  if(!isImeTarget(el)) return false;
+  const st=imeGuardMap.get(el);
+  if(!st||st.deleting||!st.compValue||!st.compData) return false;
+  if(performance.now()-st.lastCompAt>5000) return false;
+  const lostFocus=forceCheck||(document.activeElement!==el)||!document.hasFocus()||document.hidden;
+  if(lostFocus&&el.value===st.strippedValue&&el.value!==st.compValue){
+    const restored=st.compValue;
+    const pos=st.selPos;
+    st.compData=''; st.compValue=''; st.strippedValue=''; st.composing=false;
+    el.value=restored;
+    if(document.activeElement===el){
+      try{el.setSelectionRange(pos,pos);}catch(_){}
+    }
+    if(el.id==='doctorName'){
+      try{localStorage.setItem('doctorName',el.value);}catch(_){}
+    }
+    if(el.id==='tx2TimeInput') onTx2DirectInput();
+    else render();
+    return true;
+  }
+  return false;
+}
+function flushAllImeGuards(){
+  if(lastImeTarget) tryRestoreIme(lastImeTarget, true);
+}
+(function initKoreanImeFix(){
+  function getSt(el){
+    let st=imeGuardMap.get(el);
+    if(!st){
+      st={composing:false,compData:'',compValue:'',strippedValue:'',selPos:0,deleting:false,lastCompAt:0};
+      imeGuardMap.set(el,st);
+    }
+    return st;
+  }
+  function scheduleCheck(el){
+    if(!isImeTarget(el)) return;
+    setTimeout(()=>tryRestoreIme(el,false),0);
+    setTimeout(()=>tryRestoreIme(el,false),60);
+  }
+  document.addEventListener('keydown',e=>{
+    if(!isImeTarget(e.target)) return;
+    const st=getSt(e.target);
+    if(e.key==='Backspace'||e.key==='Delete'||e.key==='Escape'||
+       ((e.ctrlKey||e.metaKey)&&(e.key==='z'||e.key==='Z'||e.key==='x'||e.key==='X'))){
+      st.deleting=true;
+      st.compData=''; st.compValue=''; st.strippedValue='';
+    } else if(e.key.length===1||e.key==='Process'||e.keyCode===229){
+      st.deleting=false;
+    }
+  },true);
+  document.addEventListener('beforeinput',e=>{
+    if(!isImeTarget(e.target)) return;
+    const it=e.inputType||'';
+    if(it.startsWith('delete')||it==='historyUndo'||it==='insertFromPaste'){
+      const st=getSt(e.target);
+      st.deleting=true;
+      st.compData=''; st.compValue=''; st.strippedValue='';
+    }
+  },true);
+  document.addEventListener('compositionstart',e=>{
+    if(!isImeTarget(e.target)) return;
+    lastImeTarget=e.target;
+    const st=getSt(e.target);
+    st.composing=true;
+    st.deleting=false;
+  },true);
+  document.addEventListener('compositionupdate',e=>{
+    if(!isImeTarget(e.target)) return;
+    lastImeTarget=e.target;
+    const st=getSt(e.target);
+    if(e.data){
+      st.composing=true;
+      st.compData=e.data;
+      st.deleting=false;
+      st.lastCompAt=performance.now();
+    }
+  },true);
+  document.addEventListener('input',e=>{
+    const el=e.target;
+    if(!isImeTarget(el)) return;
+    lastImeTarget=el;
+    const st=getSt(el);
+    const data=(typeof e.data==='string'&&e.data)?e.data:(e.isComposing?st.compData:'');
+    if((e.isComposing||st.composing)&&data&&(!st.compValue||el.value.length>=st.compValue.length)){
+      const pos=typeof el.selectionEnd==='number'?el.selectionEnd:el.value.length;
+      const start=pos-data.length;
+      if(start>=0&&el.value.slice(start,pos)===data){
+        st.compData=data;
+        st.compValue=el.value;
+        st.strippedValue=el.value.slice(0,start)+el.value.slice(pos);
+        st.selPos=pos;
+        st.deleting=false;
+        st.lastCompAt=performance.now();
+      }
+    } else if(!e.isComposing&&!st.deleting&&st.compValue&&el.value===st.compValue){
+      st.compData=''; st.compValue=''; st.strippedValue=''; st.composing=false;
+    }
+  },true);
+  document.addEventListener('compositionend',e=>{
+    const el=e.target;
+    if(!isImeTarget(el)) return;
+    const st=getSt(el);
+    st.composing=false;
+    if(e.data&&el.value===st.compValue){
+      st.compData=''; st.compValue=''; st.strippedValue='';
+    } else {
+      scheduleCheck(el);
+    }
+  },true);
+  document.addEventListener('focusout',e=>{
+    if(isImeTarget(e.target)) scheduleCheck(e.target);
+  },true);
+  window.addEventListener('blur',()=>{
+    const el=isImeTarget(document.activeElement)?document.activeElement:lastImeTarget;
+    if(el) scheduleCheck(el);
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      const el=isImeTarget(document.activeElement)?document.activeElement:lastImeTarget;
+      if(el) scheduleCheck(el);
+    }
+  });
+})();
 // ── 초기화 (render는 마지막에 한 번만) ──
 (function(){
   // 1. 초기 모드 클래스 + 상태
