@@ -1,0 +1,32 @@
+name: Attach Chart HTML to Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach HTML file to (e.g. v7.5)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  attach-html:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+
+      - name: Upload latest chart HTML to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+        run: |
+          HTML_FILE=$(ls -1 *"통합차트.html" | sort | tail -n 1)
+          echo "Uploading: $HTML_FILE to release $TAG"
+          gh release upload "$TAG" "$HTML_FILE" --clobber
