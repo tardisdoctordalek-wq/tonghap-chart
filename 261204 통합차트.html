@@ -3,7 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>261202 통합차트</title>
+<title>261204 통합차트</title>
+<!--
+[261204 업데이트]
+- 자보 입원기한 계산에서 "골절" 선택 시 특이사항 및 메모 자동 연동
+  · 골절 부위·세부유형 선택 시 특이사항 입력란(#specialNote)에 해당 골절 부위 자동 기입 (다른 부위 변경 시 자동 교체, 경상 전환 시 자동 제거, 사용자 추가 입력 내용 유지)
+  · 골절 선택 시 메모란 접두어를 "경(수상일+21일)" → "골절)"으로 변경 (예: 골절)담당의/추나여부/첩약여부)
+-->
 <!--
 [261202 업데이트]
 - GitHub 릴리즈 자동 버전 비교 및 상단 업데이트 알림 배너 추가
@@ -268,7 +274,7 @@
 <div class="header">
   <div class="sub">Oriental Medicine Chart</div>
   <h1>차트 작성기</h1>
-  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.02 v7.5</div>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.04 v7.6</div>
   <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;">
     <button onclick="document.getElementById('changelogOverlay').classList.add('open')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📋 수정내역</button>
     <button id="themeToggleBtn" onclick="toggleTheme()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🌙 다크 모드</button>
@@ -287,7 +293,15 @@
     <div class="popup-title" style="margin-bottom:2px;">📋 수정내역</div>
     <div class="popup-sub" style="margin-bottom:16px;">통합 차트 작성기 업데이트 기록</div>
 
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.02 v7.5 (최신)</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.04 v7.6 (최신)</div>
+    <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">자보 입원기한 "골절" 선택 시 특이사항 자동 기입 — 선택한 골절 부위·세부유형이 특이사항란에 자동 반영 (부위 변경 시 교체, 경상 전환 시 자동 제거)</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">골절 선택 시 메모란 형식 변경 — 경(수상일+21일)담당의/추나여부/첩약여부 → 골절)담당의/추나여부/첩약여부</li>
+    </ul>
+    <div style="height:10px;"></div>
+
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.02 v7.5</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">GitHub 릴리즈 자동 버전 확인 — 차트를 열 때 최신 릴리즈 버전과 비교해 새 버전이 있으면 페이지 최상단에 알림 배너 표시 (클릭 시 새 탭으로 릴리즈 페이지 이동, 차팅 방해 없이 닫기 가능)</li>
@@ -1348,6 +1362,30 @@ const FRACTURE_DATA={
   },
 };
 
+let lastAutoFxNote='';
+function buildFxNoteText(){
+  if(taDeadlineMode!=='fracture'||!taFxPart) return '';
+  if(!taFxSub) return `${taFxPart} 골절`;
+  if(taFxSub.startsWith('[탈구]')) return `${taFxPart} ${taFxSub}`;
+  if(taFxSub.includes('골절')) return `${taFxPart} ${taFxSub}`;
+  return `${taFxPart} ${taFxSub} 골절`;
+}
+function syncFxSpecialNote(){
+  const el=document.getElementById('specialNote');
+  if(!el) return;
+  const next=buildFxNoteText();
+  let cur=el.value;
+  if(lastAutoFxNote){
+    const idx=cur.indexOf(lastAutoFxNote);
+    if(idx!==-1){
+      const before=cur.slice(0,idx).replace(/,\s*$/,'').trim();
+      const after=cur.slice(idx+lastAutoFxNote.length).replace(/^\s*,/,'').trim();
+      cur=[before,after].filter(Boolean).join(', ');
+    }
+  }
+  el.value=next?(cur?`${next}, ${cur}`:next):cur;
+  lastAutoFxNote=next;
+}
 function setTaDeadlineMode(mode){
   taDeadlineMode=mode;
   document.getElementById('ta-dl-mild').classList.toggle('active',mode==='mild');
@@ -1359,6 +1397,7 @@ function setTaDeadlineMode(mode){
     const subG=document.getElementById('fxSubGrid');subG.style.display='none';subG.innerHTML='';
     const sevG=document.getElementById('fxSeverityGrid');sevG.style.display='none';sevG.innerHTML='';
   }
+  syncFxSpecialNote();
   render();
 }
 function selectFxPart(el){
@@ -1367,6 +1406,7 @@ function selectFxPart(el){
   taFxPart=el.dataset.fx;
   taFxSub=null;taFxWeeks=null;
   renderFxSubGrid();
+  syncFxSpecialNote();
   render();
 }
 function renderFxSubGrid(){
@@ -1392,6 +1432,7 @@ function selectFxSub(el){
   taFxSub=el.dataset.sub;
   taFxWeeks=null;
   renderFxSeverityGrid();
+  syncFxSpecialNote();
   render();
 }
 function renderFxSeverityGrid(){
@@ -1660,6 +1701,7 @@ function setChartMode(mode){
   seatSelected=null;
   dongsunSteps=null;
   taDeadlineMode='mild';taFxPart=null;taFxSub=null;taFxWeeks=null;
+  syncFxSpecialNote();
   const taDlMildEl=document.getElementById('ta-dl-mild');
   const taDlFxEl=document.getElementById('ta-dl-fx');
   const taDlFxBoxEl=document.getElementById('ta-dl-fracture-box');
@@ -3134,7 +3176,7 @@ function doCopy(text, btn, origLabel){
 function copyChart(){flushAllImeGuards();const t=buildLines().map(l=>l.text).join('\n');const b=document.querySelector('.btn-copy');doCopy(t,b,'치료플랜 복사');}
 function copyChartNote(){flushAllImeGuards();const t=buildChartNote().map(l=>l.text).join('\n');const b=document.getElementById('btnChart');doCopy(t,b,'환자차트 복사');}
 function copyDosu(){flushAllImeGuards();const t=buildDosuLines().map(l=>l.text).join('\n');const b=document.getElementById('btnDosu');doCopy(t,b,'도수의뢰 복사');}
-// ── 메모 ── TA: 경(수상일+21일)담당한의사/추나여부/첩약명3-1(초진일+7일) / GB: 담당한의사만
+// ── 메모 ── TA: 경(수상일+21일) 또는 골절) + 담당한의사/추나여부/첩약명3-1(초진일+7일) / GB: 담당한의사만
 function buildMemo(){
   const doctor=document.getElementById('doctorName')?.value.trim()||'담당한의사';
   if(chartMode==='gb') return doctor;
@@ -3143,7 +3185,7 @@ function buildMemo(){
   const injStr=document.getElementById('injuryDate')?.value||'';
   const injD=pd(injStr)||new Date();
   const gyeongD=ad(injD,21);
-  const prefix=`경(${gyeongD.getMonth()+1}.${gyeongD.getDate()})`;
+  const prefix=(taDeadlineMode==='fracture')?'골절)':`경(${gyeongD.getMonth()+1}.${gyeongD.getDate()})`;
   if(!herbState.later&&!herbState.rx){
     return `${prefix}${doctor}/${chunnaLabel}/첩약보류`;
   }
@@ -3288,7 +3330,7 @@ function flushAllImeGuards(){
   });
 })();
 // ── GitHub 릴리즈 버전 확인 ──
-const APP_VERSION='7.5';
+const APP_VERSION='7.6';
 const GITHUB_RELEASES_URL='https://github.com/tardisdoctordalek-wq/tonghap-chart/releases';
 const GITHUB_LATEST_API='https://api.github.com/repos/tardisdoctordalek-wq/tonghap-chart/releases/latest';
 function parseVersionNums(v){
