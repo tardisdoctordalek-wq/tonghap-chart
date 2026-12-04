@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>261204 통합차트</title>
 <!--
+[261204 업데이트 - v7.7]
+- 메모 하단에 날짜표 자동 생성 및 복사 기능 추가 (TA.산재.건보 날짜표 8주룰 이후 최종 기준)
+  · 건강보험 모드: (건보/산재) 표 자동 표시 (선택적 수상일 입력 지원)
+  · 일반 자동차보험: 26.09.10~ (TA 경상 염좌 12~14급) 표 자동 표시
+  · 골절 자동차보험: (TA 골절) 표 자동 표시 (입원기한 '골절' 선택 시 자동 전환 + 통원 골절 환자용 수동 전환 칩 제공)
+- Windows 데스크톱 앱(.exe) 연동 지원
+  · 데스크톱 앱 실행 시 Windows 네이티브 RTF(CF_RTF) + HTML(CF_HTML) + 텍스트(CF_UNICODETEXT) 동시 클립보드 복사로 병원 차트(RichEdit)에 엑셀과 동일한 표 형태로 바로 붙여넣기 가능
+  · 데스크톱 앱 전용 '📌 항상 위' 창 고정 토글 버튼 지원 (브라우저 실행 시 자동 숨김)
+  · 브라우저 직접 실행 시에도 엑셀 호환 CF_HTML 복사 및 고해상도 PNG 이미지 복사 폴백 지원
+-->
+<!--
 [261204 업데이트]
 - 자보 입원기한 계산에서 "골절" 선택 시 특이사항 및 메모 자동 연동
   · 골절 부위·세부유형 선택 시 특이사항 입력란(#specialNote)에 해당 골절 부위 자동 기입 (다른 부위 변경 시 자동 교체, 경상 전환 시 자동 제거, 사용자 추가 입력 내용 유지)
@@ -258,15 +269,33 @@
   .update-banner-cta{color:var(--accent);font-weight:700;white-space:nowrap;margin-left:4px;}
   .update-banner-close{flex-shrink:0;background:transparent;border:none;color:var(--text3);font-size:15px;line-height:1;padding:4px 6px;border-radius:6px;cursor:pointer;transition:color .15s,background .15s;}
   .update-banner-close:hover{color:var(--text);background:var(--surface2);}
+  /* 날짜표 출력창 */
+  .dt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+  .dt-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .dt-ta-switch{gap:6px;align-items:center;}
+  .dt-pill{cursor:pointer;padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:11px;font-weight:600;font-family:'Noto Sans KR',sans-serif;transition:all .15s;}
+  .dt-pill:hover{border-color:var(--orange);color:var(--orange);}
+  .dt-pill.active{background:rgba(234,88,12,.14);border-color:var(--orange);color:var(--orange);}
+  .dt-gb-inj{align-items:center;gap:6px;font-size:11px;color:var(--text2);font-weight:500;}
+  .dt-gb-inj input[type=date]{padding:4px 8px;font-size:12px;border-radius:6px;}
+  .dt-sheet-wrap{background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;display:flex;justify-content:center;}
+  .dt-hint{font-size:11px;color:var(--text3);margin-top:8px;line-height:1.5;}
+  .dt-btn-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px;}
+  .btn-copy-sub{background:var(--surface);color:var(--text2);border:1px solid var(--border);padding:12px 20px;}
+  .btn-copy-sub:hover{border-color:var(--orange);color:var(--orange);opacity:1;}
+  .dt-img-popup{width:min(94vw,560px);padding:24px 22px;text-align:center;}
+  .dt-img-frame{background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:12px;margin:12px 0;overflow-x:auto;}
+  .dt-img-frame img{display:block;margin:0 auto;max-width:100%;height:auto;}
+  #pinTopBtn.pinned{border-color:var(--accent)!important;color:var(--accent)!important;background:rgba(79,142,247,.12)!important;}
 </style>
 </head>
 <body>
 
 <div class="update-banner" id="updateBanner" role="status" aria-live="polite">
-  <a class="update-banner-link" id="updateBannerLink" href="https://github.com/tardisdoctordalek-wq/tonghap-chart/releases" target="_blank" rel="noopener noreferrer">
+  <a class="update-banner-link" id="updateBannerLink" href="https://github.com/tardisdoctordalek-wq/tonghap-chart/releases" target="_blank" rel="noopener noreferrer" onclick="return onUpdateBannerClick(event)">
     <span class="update-banner-badge" id="updateBannerBadge">NEW</span>
     <span id="updateBannerText">새 버전이 있습니다.</span>
-    <span class="update-banner-cta">릴리즈 페이지 →</span>
+    <span class="update-banner-cta" id="updateBannerCta">릴리즈 페이지 →</span>
   </a>
   <button type="button" class="update-banner-close" id="updateBannerClose" aria-label="업데이트 알림 닫기" onclick="document.getElementById('updateBanner').classList.remove('show')">✕</button>
 </div>
@@ -274,10 +303,11 @@
 <div class="header">
   <div class="sub">Oriental Medicine Chart</div>
   <h1>차트 작성기</h1>
-  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.04 v7.6</div>
-  <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;">
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.04 v7.7</div>
+  <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
     <button onclick="document.getElementById('changelogOverlay').classList.add('open')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📋 수정내역</button>
     <button id="themeToggleBtn" onclick="toggleTheme()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🌙 다크 모드</button>
+    <button id="pinTopBtn" onclick="toggleAlwaysOnTop()" style="display:none;background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;">📌 항상 위</button>
   </div>
 </div>
 
@@ -293,7 +323,15 @@
     <div class="popup-title" style="margin-bottom:2px;">📋 수정내역</div>
     <div class="popup-sub" style="margin-bottom:16px;">통합 차트 작성기 업데이트 기록</div>
 
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.04 v7.6 (최신)</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.04 v7.7 (최신)</div>
+    <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">메모 하단에 환자 유형별 날짜표 자동 생성 및 복사 추가 (8주룰 이후 최종 엑셀 기준) — 건보: (건보/산재), 일반자보: TA 경상 염좌(12~14급), 골절자보: (TA 골절) 자동 연동 + 통원 골절용 전환 칩 제공</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">Windows 데스크톱 앱(.exe) 지원 — 네이티브 RTF(CF_RTF) 클립보드 복사로 병원 차트(RichEdit)에 엑셀과 동일한 표 형태로 붙여넣기 가능 + 창 '📌 항상 위' 고정 버튼 추가</li>
+    </ul>
+    <div style="height:10px;"></div>
+
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.04 v7.6</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">자보 입원기한 "골절" 선택 시 특이사항 자동 기입 — 선택한 골절 부위·세부유형이 특이사항란에 자동 반영 (부위 변경 시 교체, 경상 전환 시 자동 제거)</li>
@@ -1134,6 +1172,46 @@
 </div>
 <button class="btn-copy" id="btnMemo" style="background:var(--accent);margin-top:10px;" onclick="copyMemo()">메모 복사</button>
 
+<div style="height:12px"></div>
+
+<!-- 날짜표 출력창 (데스크톱 앱: 네이티브 RTF 표 복사 / 브라우저: 엑셀 호환 HTML + 이미지 복사) -->
+<div class="output-wrap" id="dateTableCard">
+  <div class="dt-head">
+    <div class="out-label" style="margin-bottom:0;color:var(--orange);" id="dateTableTitle">📅 날짜표</div>
+    <div class="dt-controls">
+      <div class="dt-ta-switch ta-only-inline" id="dtTaSwitch">
+        <button type="button" class="dt-pill active" id="dt-pill-mild" onclick="setDateTableTaOverride('mild')">경상 (12~14급)</button>
+        <button type="button" class="dt-pill" id="dt-pill-fx" onclick="setDateTableTaOverride('fracture')">TA 골절</button>
+      </div>
+      <label class="dt-gb-inj gb-only-inline">
+        <span>수상일(선택)</span>
+        <input type="date" id="injuryDateGB" onchange="render()">
+      </label>
+    </div>
+  </div>
+  <div class="dt-sheet-wrap">
+    <div id="dateTablePreview"></div>
+  </div>
+  <div class="dt-hint" id="dateTableHint"></div>
+</div>
+<div class="dt-btn-row">
+  <button class="btn-copy" id="btnDateTable" style="background:var(--orange);" onclick="copyDateTable()">날짜표 복사</button>
+  <button class="btn-copy btn-copy-sub" id="btnDateTableImg" onclick="copyDateTableImage()">🖼️ 이미지로 복사</button>
+</div>
+
+<!-- 날짜표 이미지 복사 폴백 팝업 (file:// 환경 등) -->
+<div class="overlay" id="dateTableImgOverlay" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="popup dt-img-popup">
+    <div class="popup-title">🖼️ 날짜표 이미지</div>
+    <div class="popup-sub" style="margin-bottom:8px;">브라우저 보안상 로컬 파일(file://)에서는 이미지 자동 복사가 제한될 수 있습니다.<br>아래 이미지를 <strong>우클릭 → 이미지 복사</strong>하거나 PNG로 저장해 붙여넣으세요.</div>
+    <div class="dt-img-frame"><img id="dateTableImgPreview" alt="날짜표 이미지"></div>
+    <div class="popup-actions">
+      <button type="button" class="pop-cancel" onclick="document.getElementById('dateTableImgOverlay').classList.remove('open')">닫기</button>
+      <button type="button" class="pop-confirm" style="background:var(--orange);" onclick="downloadDateTableImage()">PNG 저장</button>
+    </div>
+  </div>
+</div>
+
 <!-- XR 팝업 -->
 <div class="overlay xr-pop" id="xrOverlay" onclick="xrOC(event)">
   <div class="popup">
@@ -1246,6 +1324,7 @@ let taDeadlineMode='mild'; // 'mild' | 'fracture'
 let taFxPart=null;
 let taFxSub=null;
 let taFxWeeks=null;
+let dateTableTaOverride=null; // null(입원기한 연동) | 'mild' | 'fracture'
 
 // 전치기준.pdf 기준 — 부위 > 세부유형 > [경도,중등도,고도] (단위: 주)
 // ※ 원본 표의 값 배열 순서는 경도/중등도/고도/종결/재취업 이며, 앞 3개만 사용
@@ -1388,6 +1467,7 @@ function syncFxSpecialNote(){
 }
 function setTaDeadlineMode(mode){
   taDeadlineMode=mode;
+  dateTableTaOverride=null;
   document.getElementById('ta-dl-mild').classList.toggle('active',mode==='mild');
   document.getElementById('ta-dl-fx').classList.toggle('active',mode==='fracture');
   document.getElementById('ta-dl-fracture-box').style.display=mode==='fracture'?'block':'none';
@@ -1701,6 +1781,9 @@ function setChartMode(mode){
   seatSelected=null;
   dongsunSteps=null;
   taDeadlineMode='mild';taFxPart=null;taFxSub=null;taFxWeeks=null;
+  dateTableTaOverride=null;
+  const injGbEl=document.getElementById('injuryDateGB');
+  if(injGbEl) injGbEl.value='';
   syncFxSpecialNote();
   const taDlMildEl=document.getElementById('ta-dl-mild');
   const taDlFxEl=document.getElementById('ta-dl-fx');
@@ -3157,9 +3240,28 @@ function render(){
     const doctor=document.getElementById('doctorName')?.value.trim()||'';
     memoEl.innerHTML=doctor?buildMemo():'<span style="color:var(--text3)">담당한의사를 입력하면 자동으로 생성됩니다.</span>';
   }
+  renderDateTable();
+}
+// ── 데스크톱 앱(.exe) 감지 및 항상 위 토글 ──
+function isDesktopApp(){return !!window.__TONGHAP_DESKTOP__;}
+let alwaysOnTopState=false;
+function toggleAlwaysOnTop(){
+  if(!isDesktopApp()) return;
+  alwaysOnTopState=!alwaysOnTopState;
+  const btn=document.getElementById('pinTopBtn');
+  if(btn){
+    btn.classList.toggle('pinned',alwaysOnTopState);
+    btn.textContent=alwaysOnTopState?'📌 항상 위 ON':'📌 항상 위';
+  }
+  fetch('/api/always-on-top',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({enabled:alwaysOnTopState})
+  }).catch(()=>{});
 }
 // ── 복사 함수 (클립보드 복사 공용) ──
 function doCopy(text, btn, origLabel){
+  function done(){btn.textContent='✓ 복사됨!';setTimeout(()=>btn.textContent=origLabel,1500);}
   function fallback(){
     const ta=document.createElement('textarea');
     ta.setAttribute('data-copy-tmp','1');
@@ -3167,10 +3269,18 @@ function doCopy(text, btn, origLabel){
     document.body.appendChild(ta);ta.focus();ta.select();
     try{document.execCommand('copy');}catch(e){}
     document.body.removeChild(ta);
-    btn.textContent='✓ 복사됨!';setTimeout(()=>btn.textContent=origLabel,1500);
+    done();
+  }
+  if(isDesktopApp()){
+    fetch('/api/copy-text',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({plain:text})
+    }).then(r=>{if(r.ok)done();else fallback();}).catch(()=>fallback());
+    return;
   }
   if(navigator.clipboard&&window.isSecureContext){
-    navigator.clipboard.writeText(text).then(()=>{btn.textContent='✓ 복사됨!';setTimeout(()=>btn.textContent=origLabel,1500);}).catch(()=>fallback());
+    navigator.clipboard.writeText(text).then(done).catch(()=>fallback());
   } else { fallback(); }
 }
 function copyChart(){flushAllImeGuards();const t=buildLines().map(l=>l.text).join('\n');const b=document.querySelector('.btn-copy');doCopy(t,b,'치료플랜 복사');}
@@ -3197,6 +3307,336 @@ function buildMemo(){
   return `${prefix}${doctor}/${chunnaLabel}/${herbName}3-1(${dateStr})`;
 }
 function copyMemo(){flushAllImeGuards();const t=buildMemo();const b=document.getElementById('btnMemo');doCopy(t,b,'메모 복사');}
+
+// ── 날짜표 (TA.산재.건보 날짜표 8주룰 이후 최종 기준) ──
+const DT_WEEKDAYS=['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+let lastDateTablePngUrl='';
+function getDateTableType(){
+  if(chartMode==='gb') return 'gb';
+  const eff=dateTableTaOverride||taDeadlineMode;
+  return eff==='fracture'?'ta-fx':'ta-mild';
+}
+function setDateTableTaOverride(mode){
+  dateTableTaOverride=mode;
+  render();
+}
+function buildDateTableModel(){
+  const type=getDateTableType();
+  const dmd=(d,off)=>d?fm(ad(d,off)):'';
+  const tmd=(d,off)=>d?('~'+fm(ad(d,off))):'';
+  const dwk=(d,off)=>d?DT_WEEKDAYS[ad(d,off).getDay()]:'';
+
+  if(type==='gb'){
+    const fv=pd(document.getElementById('firstVisitDateGB')?.value||'')||new Date();
+    const inj=pd(document.getElementById('injuryDateGB')?.value||'');
+    return {
+      type,
+      title:'📅 날짜표 — ( 건보 / 산재 )',
+      fileTag:'건보산재',
+      missingInjury:false,
+      rows:[
+        [{t:'초진일',bg:'#FFFF00',bold:true},{t:dmd(fv,0)},{t:dwk(fv,0)},{t:'수상일',bg:'#FFFF00',bold:true},{t:dmd(inj,0)},{t:dwk(inj,0)}],
+        [{t:'자락',bg:'#D9D9D9',bold:true},{t:'~1주(매일)',bold:true},{t:'~3주(주4)',bold:true},{t:'~11주(주2)',bold:true},{t:'이후(주2)',bold:true},{t:''}],
+        [{t:'(초진기준)',bold:true},{t:tmd(fv,6)},{t:tmd(fv,20)},{t:tmd(fv,76)},{t:''},{t:''}]
+      ]
+    };
+  }
+
+  const inj=pd(document.getElementById('injuryDate')?.value||'');
+  const fv=pd(document.getElementById('firstVisitDate')?.value||'')||new Date();
+
+  if(type==='ta-fx'){
+    return {
+      type,
+      title:'📅 날짜표 — ( TA 골절 )',
+      fileTag:'TA골절',
+      missingInjury:!inj,
+      rows:[
+        [{t:'수상일',bg:'#FFFF00',bold:true},{t:dmd(inj,0)},{t:dwk(inj,0),bold:true},{t:'물치2부위',bg:'#FFFF00',bold:true},{t:dmd(inj,16)},{t:'까지'}],
+        [{t:'초진일',bg:'#FFFF00',bold:true},{t:dmd(fv,0)},{t:dwk(fv,0),bold:true},{t:'2차처방',bg:'#FFFF00',bold:true},{t:dmd(fv,7)},{t:'총 28일',bold:true,color:'#C00000'}],
+        [{t:'내원 및',bold:true},{t:'~1주(매일)',bold:true},{t:'~3주(매일)',bold:true},{t:'~11주(매일)',bold:true},{t:'이후(매일)',bold:true},{t:''}],
+        [{t:'추나/약침',bold:true},{t:tmd(inj,6)},{t:tmd(inj,20)},{t:tmd(inj,76)},{t:''},{t:''}],
+        [{t:'자락',bg:'#D9D9D9',bold:true},{t:'~1주(매일)',bold:true},{t:'~3주(주4)',bold:true},{t:'~11주(주2)',bold:true},{t:'~24주(주1)',bold:true},{t:'이후(주1)',bold:true}],
+        [{t:'(초진기준)',bold:true},{t:tmd(fv,6)},{t:tmd(fv,20)},{t:tmd(fv,76)},{t:tmd(fv,176)},{t:''}]
+      ]
+    };
+  }
+
+  // ta-mild: 26.09.10일 사고부터~ (TA 경상 염좌 12~14급 )
+  return {
+    type,
+    title:'📅 날짜표 — 26.09.10~ (TA 경상 염좌 12~14급)',
+    fileTag:'TA경상',
+    missingInjury:!inj,
+    rows:[
+      [{t:'수상일',bg:'#FFFF00',bold:true},{t:dmd(inj,0)},{t:dwk(inj,0),bold:true},{t:'4주차 시작',bg:'#FFFF00',bold:true},{t:dmd(inj,21)},{t:dwk(inj,21),bold:true}],
+      [{t:'초진일',bg:'#FFFF00',bold:true},{t:dmd(fv,0)},{t:dwk(fv,0),bold:true},{t:'7주차 시작',bg:'#FFFF00',bold:true},{t:dmd(inj,42)},{t:dwk(inj,42),bold:true}],
+      [{t:'물치2부위',bg:'#FFFF00',bold:true},{t:dmd(inj,16)},{t:dwk(inj,16),bold:true},{t:'8주 경상종결',bg:'#FFFF00',bold:true},{t:dmd(inj,55)},{t:dwk(inj,55),bold:true}],
+      [{t:'내원/추나',bold:true},{t:'~1주(매일)',bold:true},{t:'~3주(매일)',bold:true},{t:'~11주(주3)',bold:true},{t:'~24주(주2)',bold:true},{t:'이후(주1)',bold:true}],
+      [{t:''},{t:tmd(inj,6)},{t:tmd(inj,20)},{t:tmd(inj,76)},{t:tmd(inj,167)},{t:'-'}],
+      [{t:'약침',bold:true},{t:'~1주(매일)',bold:true},{t:'~3주(주3)',bold:true},{t:'~10주(주2)',bold:true},{t:'이후(주1)',bold:true},{t:''}],
+      [{t:''},{t:tmd(inj,6)},{t:tmd(inj,20)},{t:tmd(inj,69)},{t:'-',bold:true},{t:''}],
+      [{t:'자락',bg:'#D9D9D9',bold:true},{t:'~1주(매일)',bold:true},{t:'~3주(주4)',bold:true},{t:'~11주(주2)',bold:true},{t:'~24주(주1)',bold:true},{t:'이후(주1)',bold:true}],
+      [{t:'<초진기준>',bold:true},{t:tmd(fv,6)},{t:tmd(fv,20)},{t:tmd(fv,76)},{t:tmd(fv,176)},{t:''}]
+    ]
+  };
+}
+// Windows RichEdit(병원 차트)용 네이티브 RTF 표 생성 (7-bit ASCII + \uN? 유니코드 이스케이프)
+function escapeRtf(str){
+  let out='';
+  for(let i=0;i<str.length;i++){
+    const code=str.charCodeAt(i);
+    if(code===0x5C) out+='\\\\';
+    else if(code===0x7B) out+='\\{';
+    else if(code===0x7D) out+='\\}';
+    else if(code<0x20||code>0x7E){
+      const signed=code>32767?code-65536:code;
+      out+=`\\u${signed}?`;
+    } else {
+      out+=str[i];
+    }
+  }
+  return out;
+}
+function buildDateTableRtf(model){
+  const colTwips=1035; // 69px per column (6 cols = 414px, matches Excel 416px)
+  const bdr='\\clbrdrt\\brdrs\\brdrw10\\brdrcf1\\clbrdrl\\brdrs\\brdrw10\\brdrcf1\\clbrdrb\\brdrs\\brdrw10\\brdrcf1\\clbrdrr\\brdrs\\brdrw10\\brdrcf1';
+  let rtf='{\\rtf1\\ansi\\ansicpg949\\deff0\\nouicompat'
+    +'{\\fonttbl{\\f0\\fnil\\fcharset129 Malgun Gothic;}}'
+    +'{\\colortbl ;\\red0\\green0\\blue0;\\red192\\green0\\blue0;\\red255\\green255\\blue0;\\red217\\green217\\blue217;\\red255\\green255\\blue255;}'
+    +'\\uc1\r\n';
+  for(const row of model.rows){
+    rtf+='\\trowd\\trautofit0\\trgaph35\\trleft-35\\trrh330';
+    for(let c=0;c<6;c++){
+      const cell=row[c]||{t:''};
+      const bgIdx=cell.bg==='#FFFF00'?3:(cell.bg==='#D9D9D9'?4:5);
+      rtf+=`\\clvertalc${bdr}\\clcbpat${bgIdx}\\clftsWidth3\\clwWidth${colTwips}\\cellx${(c+1)*colTwips}`;
+    }
+    rtf+='\r\n';
+    for(let c=0;c<6;c++){
+      const cell=row[c]||{t:''};
+      const cfIdx=cell.color==='#C00000'?2:1;
+      const txt=cell.t?escapeRtf(cell.t):'';
+      if(!txt){
+        rtf+=`\\pard\\intbl\\qc\\f0\\fs16\\cf${cfIdx}\\cell`;
+      } else if(cell.bold){
+        rtf+=`\\pard\\intbl\\qc\\f0\\fs16\\cf${cfIdx}\\b ${txt}\\b0\\cell`;
+      } else {
+        rtf+=`\\pard\\intbl\\qc\\f0\\fs16\\cf${cfIdx} ${txt}\\cell`;
+      }
+    }
+    rtf+='\\row\r\n';
+  }
+  rtf+='}';
+  return rtf;
+}
+// 엑셀 CF_HTML 호환 테이블 마크업 (100% 인라인 스타일 + HTML4 레거시 속성 이중 지정)
+function buildDateTableHtml(model){
+  const colPx=70, colPt=52.5, rowPx=22, rowPt=16.5;
+  const totalPx=colPx*6, totalPt=colPt*6;
+  const cols=Array(6).fill(`<col width="${colPx}" style="mso-width-source:userset;width:${colPt}pt;">`).join('');
+  const trs=model.rows.map(row=>{
+    const tds=row.map(cell=>{
+      const bg=cell.bg||'#FFFFFF';
+      const color=cell.color||'#000000';
+      const fw=cell.bold?'700':'400';
+      const safe=cell.t?escHtml(cell.t):'';
+      const inner=safe?`<font face="맑은 고딕" color="${color}">${cell.bold?`<b>${safe}</b>`:safe}</font>`:'&nbsp;';
+      return `<td width="${colPx}" height="${rowPx}" align="center" valign="middle" bgcolor="${bg}" style="width:${colPt}pt;height:${rowPt}pt;border:0.5pt solid #000000;background:${bg};background-color:${bg};color:${color};font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:8pt;font-weight:${fw};line-height:1.2;text-align:center;vertical-align:middle;white-space:nowrap;padding:1px 2px;mso-number-format:'\\@';">${inner}</td>`;
+    }).join('');
+    return `<tr height="${rowPx}" style="mso-height-source:userset;height:${rowPt}pt;">${tds}</tr>`;
+  }).join('');
+  return `<table border="1" cellpadding="0" cellspacing="0" width="${totalPx}" style="border-collapse:collapse;table-layout:fixed;width:${totalPt}pt;border:0.5pt solid #000000;background:#FFFFFF;background-color:#FFFFFF;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:8pt;color:#000000;mso-table-lspace:0pt;mso-table-rspace:0pt;"><colgroup>${cols}</colgroup><tbody>${trs}</tbody></table>`;
+}
+function buildDateTableTsv(model){
+  return model.rows.map(r=>r.map(c=>c.t||'').join('\t')).join('\n');
+}
+function renderDateTable(){
+  const previewEl=document.getElementById('dateTablePreview');
+  if(!previewEl) return;
+  const model=buildDateTableModel();
+  const titleEl=document.getElementById('dateTableTitle');
+  if(titleEl) titleEl.textContent=model.title;
+  const mildPill=document.getElementById('dt-pill-mild');
+  const fxPill=document.getElementById('dt-pill-fx');
+  if(mildPill&&fxPill){
+    mildPill.classList.toggle('active',model.type==='ta-mild');
+    fxPill.classList.toggle('active',model.type==='ta-fx');
+  }
+  previewEl.innerHTML=buildDateTableHtml(model);
+  const btnEl=document.getElementById('btnDateTable');
+  if(btnEl&&!btnEl.textContent.startsWith('✓')){
+    btnEl.textContent=isDesktopApp()?'날짜표 복사 (차트 표 그대로)':'날짜표 복사 (엑셀 호환)';
+  }
+  const hintEl=document.getElementById('dateTableHint');
+  if(hintEl){
+    if(model.missingInjury){
+      hintEl.innerHTML='<span style="color:var(--yellow);">⚠ 수상일을 입력하면 수상일 기준 날짜들이 자동으로 채워집니다.</span>';
+    } else if(isDesktopApp()){
+      hintEl.innerHTML='<span style="color:var(--green);">✓ 데스크톱 앱 모드 — 병원 차트(RichEdit)에 엑셀과 동일한 RTF 표로 바로 붙여넣기됩니다.</span>';
+    } else {
+      hintEl.textContent='※ 브라우저 모드에서는 일부 병원 차트(RichEdit)에서 표가 텍스트로 풀릴 수 있습니다. 데스크톱 앱(.exe)을 사용하면 엑셀과 동일한 표로 바로 복붙됩니다.';
+    }
+  }
+}
+function copyRichTable(html, plain, btn, origLabel){
+  function done(){
+    btn.textContent='✓ 복사됨!';
+    setTimeout(()=>btn.textContent=origLabel,1500);
+  }
+  function copyViaEvent(){
+    let ok=false;
+    const onCopy=(e)=>{
+      e.preventDefault();
+      if(e.clipboardData){
+        e.clipboardData.setData('text/html',html);
+        e.clipboardData.setData('text/plain',plain);
+        ok=true;
+      }
+    };
+    document.addEventListener('copy',onCopy,true);
+    try{
+      const tmp=document.createElement('span');
+      tmp.textContent=' ';
+      tmp.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0;';
+      document.body.appendChild(tmp);
+      const sel=window.getSelection();
+      const range=document.createRange();
+      range.selectNodeContents(tmp);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.execCommand('copy');
+      sel.removeAllRanges();
+      document.body.removeChild(tmp);
+    }catch(_){}
+    document.removeEventListener('copy',onCopy,true);
+    if(ok){done();return true;}
+    return false;
+  }
+  function copyViaDomFallback(){
+    const box=document.createElement('div');
+    box.style.cssText='position:fixed;top:-9999px;left:-9999px;background:#ffffff;color:#000000;';
+    box.innerHTML=html;
+    document.body.appendChild(box);
+    const sel=window.getSelection();
+    const range=document.createRange();
+    range.selectNodeContents(box);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    try{document.execCommand('copy');}catch(_){}
+    sel.removeAllRanges();
+    document.body.removeChild(box);
+    done();
+  }
+  if(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext){
+    const item=new ClipboardItem({
+      'text/html':new Blob([html],{type:'text/html'}),
+      'text/plain':new Blob([plain],{type:'text/plain'})
+    });
+    navigator.clipboard.write([item]).then(done).catch(()=>{
+      if(!copyViaEvent()) copyViaDomFallback();
+    });
+  } else {
+    if(!copyViaEvent()) copyViaDomFallback();
+  }
+}
+function copyDateTable(){
+  flushAllImeGuards();
+  const model=buildDateTableModel();
+  const html=buildDateTableHtml(model);
+  const tsv=buildDateTableTsv(model);
+  const btn=document.getElementById('btnDateTable');
+  if(isDesktopApp()){
+    const rtf=buildDateTableRtf(model);
+    const origLabel='날짜표 복사 (차트 표 그대로)';
+    fetch('/api/copy-rtf',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({rtf,html,plain:tsv})
+    }).then(r=>{
+      if(r.ok){
+        btn.textContent='✓ 표 복사됨 (RTF)!';
+        setTimeout(()=>btn.textContent=origLabel,1500);
+      } else {
+        copyRichTable(html,tsv,btn,origLabel);
+      }
+    }).catch(()=>copyRichTable(html,tsv,btn,origLabel));
+    return;
+  }
+  copyRichTable(html,tsv,btn,'날짜표 복사 (엑셀 호환)');
+}
+function renderDateTableToCanvas(model){
+  const colW=82, rowH=22, cols=6, rows=model.rows.length;
+  const pad=1;
+  const w=colW*cols+pad*2;
+  const h=rowH*rows+pad*2;
+  const scale=2;
+  const canvas=document.createElement('canvas');
+  canvas.width=w*scale;
+  canvas.height=h*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  ctx.fillStyle='#FFFFFF';
+  ctx.fillRect(0,0,w,h);
+
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const cell=model.rows[r][c]||{t:''};
+      const x=pad+c*colW;
+      const y=pad+r*rowH;
+      ctx.fillStyle=cell.bg||'#FFFFFF';
+      ctx.fillRect(x,y,colW,rowH);
+      ctx.strokeStyle='#000000';
+      ctx.lineWidth=1;
+      ctx.strokeRect(x+0.5,y+0.5,colW,rowH);
+      if(cell.t){
+        ctx.fillStyle=cell.color||'#000000';
+        ctx.font=`${cell.bold?'700':'400'} 11px "맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif`;
+        ctx.textAlign='center';
+        ctx.textBaseline='middle';
+        ctx.fillText(cell.t,x+colW/2,y+rowH/2+0.5);
+      }
+    }
+  }
+  return canvas;
+}
+function openDateTableImageFallback(canvas){
+  const dataUrl=canvas.toDataURL('image/png');
+  lastDateTablePngUrl=dataUrl;
+  const img=document.getElementById('dateTableImgPreview');
+  if(img) img.src=dataUrl;
+  const ov=document.getElementById('dateTableImgOverlay');
+  if(ov) ov.classList.add('open');
+}
+function downloadDateTableImage(){
+  if(!lastDateTablePngUrl) return;
+  const model=buildDateTableModel();
+  const name=(document.getElementById('patientName')?.value.trim()||'환자').replace(/[\\/:*?"<>|]/g,'');
+  const a=document.createElement('a');
+  a.href=lastDateTablePngUrl;
+  a.download=`날짜표_${model.fileTag}_${name}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+function copyDateTableImage(){
+  flushAllImeGuards();
+  const model=buildDateTableModel();
+  const canvas=renderDateTableToCanvas(model);
+  const btn=document.getElementById('btnDateTableImg');
+  const orig='🖼️ 이미지로 복사';
+  if(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext&&canvas.toBlob){
+    canvas.toBlob(blob=>{
+      if(!blob){openDateTableImageFallback(canvas);return;}
+      navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(()=>{
+        btn.textContent='✓ 이미지 복사됨!';
+        setTimeout(()=>btn.textContent=orig,1500);
+      }).catch(()=>openDateTableImageFallback(canvas));
+    },'image/png');
+  } else {
+    openDateTableImageFallback(canvas);
+  }
+}
 
 // ── 한글 IME 창 전환·포커스 이동 시 마지막 조합 글자 유실 자동 복구 ──
 const imeGuardMap=new WeakMap();
@@ -3330,7 +3770,7 @@ function flushAllImeGuards(){
   });
 })();
 // ── GitHub 릴리즈 버전 확인 ──
-const APP_VERSION='7.6';
+const APP_VERSION='7.7';
 const GITHUB_RELEASES_URL='https://github.com/tardisdoctordalek-wq/tonghap-chart/releases';
 const GITHUB_LATEST_API='https://api.github.com/repos/tardisdoctordalek-wq/tonghap-chart/releases/latest';
 function parseVersionNums(v){
@@ -3346,6 +3786,18 @@ function compareVersions(a,b){
   }
   return 0;
 }
+function onUpdateBannerClick(e){
+  if(!isDesktopApp()) return true;
+  e.preventDefault();
+  const link=document.getElementById('updateBannerLink');
+  const url=link?.href||GITHUB_RELEASES_URL;
+  fetch('/api/open-url',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url})
+  }).catch(()=>{window.open(url,'_blank','noopener,noreferrer');});
+  return false;
+}
 async function checkLatestRelease(){
   try{
     const res=await fetch(GITHUB_LATEST_API,{
@@ -3360,16 +3812,26 @@ async function checkLatestRelease(){
     const link=document.getElementById('updateBannerLink');
     const badge=document.getElementById('updateBannerBadge');
     const text=document.getElementById('updateBannerText');
+    const cta=document.getElementById('updateBannerCta');
     if(!banner||!link||!text) return;
     const displayVer=latestTag.startsWith('v')||latestTag.startsWith('V')?latestTag:('v'+latestTag);
-    link.href=data.html_url||GITHUB_RELEASES_URL;
+    const assets=Array.isArray(data.assets)?data.assets:[];
+    const exeAsset=isDesktopApp()?assets.find(a=>a&&/\.exe$/i.test(String(a.name||''))&&a.browser_download_url):null;
+    link.href=(exeAsset&&exeAsset.browser_download_url)||data.html_url||GITHUB_RELEASES_URL;
     if(badge) badge.textContent=displayVer;
     text.textContent=`새 버전이 있습니다 (${displayVer} · 현재 v${APP_VERSION})`;
+    if(cta) cta.textContent=exeAsset?'새 .exe 다운로드 →':'릴리즈 페이지 →';
     banner.classList.add('show');
   }catch(_){}
 }
 // ── 초기화 (render는 마지막에 한 번만) ──
 (function(){
+  // 0. 데스크톱 앱 전용 버튼 표시
+  if(isDesktopApp()){
+    const pinBtn=document.getElementById('pinTopBtn');
+    if(pinBtn) pinBtn.style.display='inline-block';
+  }
+
   // 1. 초기 모드 클래스 + 상태
   document.body.classList.add('mode-ta');
   isTA=true; isGB=false;

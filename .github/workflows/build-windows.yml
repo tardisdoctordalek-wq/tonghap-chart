@@ -1,0 +1,83 @@
+name: Build Windows Desktop App (.exe)
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag to also attach the built .exe (e.g. v7.7)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.event.release.tag_name || github.ref }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+
+      - name: Prepare embedded chart HTML
+        shell: pwsh
+        run: |
+          $latestHtml = Get-ChildItem -Path . -Filter "*통합차트.html" | Sort-Object Name | Select-Object -Last 1
+          if (-not $latestHtml) {
+            throw "통합차트 HTML 파일을 찾을 수 없습니다."
+          }
+          $baseName = [System.IO.Path]::GetFileNameWithoutExtension($latestHtml.Name)
+          $exeName = "$baseName.exe"
+          Copy-Item -Path $latestHtml.FullName -Destination "desktop/chart.html" -Force
+          Write-Host "Embedding $($latestHtml.Name) -> $exeName"
+          "HTML_FILE=$($latestHtml.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "EXE_NAME=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        id: prep
+
+      - name: Build single-file Windows executable
+        shell: pwsh
+        working-directory: desktop
+        env:
+          CGO_ENABLED: '0'
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          go get github.com/jchv/go-webview2@latest
+          go mod tidy
+          go vet ./...
+          go build -trimpath -ldflags "-H=windowsgui -s -w" -o "..\${{ steps.prep.outputs.EXE_NAME }}" .
+          Get-Item "..\${{ steps.prep.outputs.EXE_NAME }}" | Select-Object Name, Length
+
+      - name: Upload Windows executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tonghap-chart-windows-exe
+          path: ${{ steps.prep.outputs.EXE_NAME }}
+          if-no-files-found: error
+
+      - name: Attach executable to GitHub Release (when published or tag provided)
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          EXE_NAME: ${{ steps.prep.outputs.EXE_NAME }}
+        run: |
+          $tag = $env:TAG
+          $exe = $env:EXE_NAME
+          Write-Host "Uploading $exe to release $tag"
+          gh release upload "$tag" "$exe#$exe" --clobber
