@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -22,12 +23,15 @@ const (
 
 	mbOk        = 0x00000000
 	mbIconError = 0x00000010
+
+	swShowNormal = 1
 )
 
 var (
 	user32   = syscall.NewLazyDLL("user32.dll")
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 	shcore   = syscall.NewLazyDLL("shcore.dll")
+	shell32  = syscall.NewLazyDLL("shell32.dll")
 
 	procOpenClipboard             = user32.NewProc("OpenClipboard")
 	procCloseClipboard            = user32.NewProc("CloseClipboard")
@@ -45,7 +49,34 @@ var (
 	procRtlMoveMemory = kernel32.NewProc("RtlMoveMemory")
 
 	procSetProcessDpiAwareness = shcore.NewProc("SetProcessDpiAwareness")
+	procShellExecuteW          = shell32.NewProc("ShellExecuteW")
 )
+
+func openExternalURL(rawURL string) error {
+	if !strings.HasPrefix(rawURL, "https://github.com/tardisdoctordalek-wq/tonghap-chart/") {
+		return errors.New("disallowed url")
+	}
+	verbPtr, err := syscall.UTF16PtrFromString("open")
+	if err != nil {
+		return err
+	}
+	urlPtr, err := syscall.UTF16PtrFromString(rawURL)
+	if err != nil {
+		return err
+	}
+	r, _, callErr := procShellExecuteW.Call(
+		0,
+		uintptr(unsafe.Pointer(verbPtr)),
+		uintptr(unsafe.Pointer(urlPtr)),
+		0,
+		0,
+		swShowNormal,
+	)
+	if r <= 32 {
+		return fmt.Errorf("ShellExecuteW failed (%d): %w", r, callErr)
+	}
+	return nil
+}
 
 func enableDpiAwareness() {
 	// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (DPI_AWARENESS_CONTEXT)-4

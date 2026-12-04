@@ -292,10 +292,10 @@
 <body>
 
 <div class="update-banner" id="updateBanner" role="status" aria-live="polite">
-  <a class="update-banner-link" id="updateBannerLink" href="https://github.com/tardisdoctordalek-wq/tonghap-chart/releases" target="_blank" rel="noopener noreferrer">
+  <a class="update-banner-link" id="updateBannerLink" href="https://github.com/tardisdoctordalek-wq/tonghap-chart/releases" target="_blank" rel="noopener noreferrer" onclick="return onUpdateBannerClick(event)">
     <span class="update-banner-badge" id="updateBannerBadge">NEW</span>
     <span id="updateBannerText">새 버전이 있습니다.</span>
-    <span class="update-banner-cta">릴리즈 페이지 →</span>
+    <span class="update-banner-cta" id="updateBannerCta">릴리즈 페이지 →</span>
   </a>
   <button type="button" class="update-banner-close" id="updateBannerClose" aria-label="업데이트 알림 닫기" onclick="document.getElementById('updateBanner').classList.remove('show')">✕</button>
 </div>
@@ -3786,6 +3786,18 @@ function compareVersions(a,b){
   }
   return 0;
 }
+function onUpdateBannerClick(e){
+  if(!isDesktopApp()) return true;
+  e.preventDefault();
+  const link=document.getElementById('updateBannerLink');
+  const url=link?.href||GITHUB_RELEASES_URL;
+  fetch('/api/open-url',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url})
+  }).catch(()=>{window.open(url,'_blank','noopener,noreferrer');});
+  return false;
+}
 async function checkLatestRelease(){
   try{
     const res=await fetch(GITHUB_LATEST_API,{
@@ -3800,11 +3812,15 @@ async function checkLatestRelease(){
     const link=document.getElementById('updateBannerLink');
     const badge=document.getElementById('updateBannerBadge');
     const text=document.getElementById('updateBannerText');
+    const cta=document.getElementById('updateBannerCta');
     if(!banner||!link||!text) return;
     const displayVer=latestTag.startsWith('v')||latestTag.startsWith('V')?latestTag:('v'+latestTag);
-    link.href=data.html_url||GITHUB_RELEASES_URL;
+    const assets=Array.isArray(data.assets)?data.assets:[];
+    const exeAsset=isDesktopApp()?assets.find(a=>a&&/\.exe$/i.test(String(a.name||''))&&a.browser_download_url):null;
+    link.href=(exeAsset&&exeAsset.browser_download_url)||data.html_url||GITHUB_RELEASES_URL;
     if(badge) badge.textContent=displayVer;
     text.textContent=`새 버전이 있습니다 (${displayVer} · 현재 v${APP_VERSION})`;
+    if(cta) cta.textContent=exeAsset?'새 .exe 다운로드 →':'릴리즈 페이지 →';
     banner.classList.add('show');
   }catch(_){}
 }
