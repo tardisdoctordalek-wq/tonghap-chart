@@ -43,9 +43,15 @@ jobs:
           $baseName = [System.IO.Path]::GetFileNameWithoutExtension($latestHtml.Name)
           $exeName = "$baseName.exe"
           Copy-Item -Path $latestHtml.FullName -Destination "desktop/chart.html" -Force
-          Write-Host "Embedding $($latestHtml.Name) -> $exeName"
+          $htmlText = Get-Content -Path $latestHtml.FullName -Raw -Encoding UTF8
+          $appVer = "7.7"
+          if ($htmlText -match "APP_VERSION\s*=\s*'([^']+)'") {
+            $appVer = $Matches[1]
+          }
+          Write-Host "Embedding $($latestHtml.Name) (v$appVer) -> $exeName"
           "HTML_FILE=$($latestHtml.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "EXE_NAME=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "APP_VER=$appVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
         id: prep
 
       - name: Build single-file Windows executable
@@ -56,6 +62,10 @@ jobs:
           GOOS: windows
           GOARCH: amd64
         run: |
+          $parts = @("${{ steps.prep.outputs.APP_VER }}".Split('.'))
+          while ($parts.Count -lt 4) { $parts += '0' }
+          $ver4 = ($parts[0..3]) -join '.'
+          go run github.com/tc-hib/go-winres@latest make --arch amd64 --file-version "$ver4" --product-version "$ver4"
           go get github.com/jchv/go-webview2@latest
           go mod tidy
           go vet ./...
