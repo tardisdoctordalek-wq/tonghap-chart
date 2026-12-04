@@ -174,6 +174,7 @@ func main() {
 			Title:  windowTitle,
 			Width:  900,
 			Height: 920,
+			IconId: 1,
 			Center: true,
 		},
 	})
