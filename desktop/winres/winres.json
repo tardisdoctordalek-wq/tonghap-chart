@@ -18,27 +18,27 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "7.8.0.0",
-          "product_version": "7.8.0.0"
+          "file_version": "7.9.0.0",
+          "product_version": "7.9.0.0"
         },
         "info": {
           "0412": {
             "CompanyName": "김민재",
             "FileDescription": "한의원 통합 차트 작성기",
-            "FileVersion": "7.8",
+            "FileVersion": "7.9",
             "InternalName": "tonghap-chart",
             "OriginalFilename": "통합차트.exe",
             "ProductName": "통합차트",
-            "ProductVersion": "7.8"
+            "ProductVersion": "7.9"
           },
           "0409": {
             "CompanyName": "Kim Minjae",
             "FileDescription": "Oriental Medicine Integrated Chart",
-            "FileVersion": "7.8",
+            "FileVersion": "7.9",
             "InternalName": "tonghap-chart",
             "OriginalFilename": "tonghap-chart.exe",
             "ProductName": "Tonghap Chart",
-            "ProductVersion": "7.8"
+            "ProductVersion": "7.9"
           }
         }
       }
