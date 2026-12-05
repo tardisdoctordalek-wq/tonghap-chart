@@ -3,8 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>261204 통합차트</title>
+<title>261205 통합차트</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23769E7E'/%3E%3Cstop offset='100%25' stop-color='%23517659'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M13 17h19v10.5H22.2v9H32V47H13V17zm28.5 0H51v10.5h-9.5V17zm0 19.5H51V47h-9.5V36.5z'/%3E%3C/svg%3E">
+<!--
+[261205 업데이트 - v7.9]
+- 상단 모드 탭에 '🩻 영상촬영' 독립 모드 추가 (재진환자 포함 CT·MRI 외부 영상촬영 예약 서식 및 진료의뢰서 문구 작성용)
+  · 보험구분(TA/건보), 내원구분(입원/외래), 환자이름, 예약 날짜·시간(오전/오후·시·분·빠른시간), 촬영기관(대경영상의학과/SM영상의학과), 이동방법(직접 방문/픽업 필요), 의뢰서 발급 여부 지원
+  · 촬영 부위 영문 출력 및 MRI/CT 대문자 통일:
+    - 좌우 구분 없음: Brain, C-spine, T-spine, L-spine, Rib
+    - 좌우 구분 있음(한쪽 Lt/Rt만 선택 가능, 양쪽 불가): Shoulder, Elbow, Wrist, Pelvis(고관절), Knee, Ankle
+  · MRI 선택 시 최대 1부위만 선택 가능, CT 선택 시 최대 2부위까지 선택 가능
+  · CT 2부위 선택 시 붉은 글자 알림("원무과장님과 미리 상의하세요") 표시
+  · 진료의뢰서 문구 자동 생성·복사창 추가 (선택적 사고일/수상일 입력 지원·미입력 시 <사고일> 표기, Brain 부위 '두통, 어지럼증 등 증세' / 그 외 부위 영문 통증 문구 자동 분기)
+  · 자보/건보 차트 작성 중 영상촬영 탭 전환 후 복귀 시 기존 초진 차트 입력 내용 유지
+- 자동차보험·건강보험 기본 정보 상단에도 '↺ 초기화' 버튼 추가 (담당한의사 저장값은 유지하며 전체 입력·선택 항목 일괄 초기화)
+-->
 <!--
 [261204 업데이트 - v7.8]
 - 병원 로고 기반 Windows 데스크톱 앱 아이콘(바탕화면·작업표시줄·창 제목표시줄) 및 파일 속성 메타데이터 적용
@@ -211,10 +224,12 @@
   .cc-onset{border-color:var(--purple)!important;background:rgba(124,58,237,.06)!important;}
   .cc-onset::placeholder{color:var(--purple)!important;opacity:.5;}
   /* 모드 스위처 탭 */
-  .mode-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:18px;}
-  .mode-tab{flex:1;max-width:150px;padding:10px 0;border-radius:10px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text3);font-size:14px;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .18s;text-align:center;}
+  .mode-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:18px;width:100%;max-width:740px;}
+  .mode-tab{flex:1;max-width:160px;padding:10px 0;border-radius:10px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text3);font-size:14px;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .18s;text-align:center;}
   .mode-tab.active{border-color:var(--accent);background:rgba(79,142,247,.15);color:var(--accent);}
   .mode-tab.active-gb{border-color:var(--green);background:rgba(34,197,94,.12);color:var(--green);}
+  .mode-tab.active-img{border-color:var(--purple);background:rgba(124,58,237,.13);color:var(--purple);}
+  body.dark-mode .mode-tab.active-img{background:rgba(124,58,237,.2);color:#a78bfa;}
   /* ta-only / gb-only */
   .ta-only{display:block;}
   .gb-only{display:none;}
@@ -293,6 +308,58 @@
   .dt-img-frame{background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:12px;margin:12px 0;overflow-x:auto;}
   .dt-img-frame img{display:block;margin:0 auto;max-width:100%;height:auto;}
   #pinTopBtn.pinned{border-color:var(--accent)!important;color:var(--accent)!important;background:rgba(79,142,247,.12)!important;}
+  /* 영상촬영 모드 (CT / MRI) */
+  #chartModeContainer{width:100%;display:flex;flex-direction:column;align-items:center;}
+  #imgModeContainer{display:none;width:100%;flex-direction:column;align-items:center;}
+  body.mode-img #chartModeContainer{display:none!important;}
+  body.mode-img #imgModeContainer{display:flex;}
+  .img-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;}
+  .img-card-head .card-title{margin-bottom:0;}
+  .img-reset-btn{background:transparent;border:1px solid var(--border);border-radius:6px;padding:4px 10px;color:var(--text3);font-size:11px;font-weight:600;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;}
+  .img-reset-btn:hover{border-color:var(--red);color:var(--red);}
+  .img-chip{cursor:pointer;padding:8px 16px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:13px;font-weight:600;user-select:none;transition:all .15s;}
+  .img-chip:hover{border-color:var(--purple);}
+  .img-chip.active{background:rgba(124,58,237,.14);border-color:var(--purple);color:var(--purple);}
+  body.dark-mode .img-chip.active{background:rgba(124,58,237,.22);color:#a78bfa;}
+  .img-chip.active-blue{background:rgba(37,99,235,.13);border-color:var(--accent);color:var(--accent);}
+  .img-chip.active-green{background:rgba(22,163,74,.13);border-color:var(--green);color:var(--green);}
+  .img-chip.active-teal{background:rgba(13,148,136,.13);border-color:var(--teal);color:var(--teal);}
+  .img-chip.active-orange{background:rgba(234,88,12,.13);border-color:var(--orange);color:var(--orange);}
+  .img-part-chip{cursor:pointer;padding:7px 13px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:12px;font-weight:500;user-select:none;transition:all .15s;display:inline-flex;align-items:center;gap:5px;}
+  .img-part-chip:hover{border-color:var(--purple);}
+  .img-part-chip.active{background:rgba(124,58,237,.15);border-color:var(--purple);color:var(--purple);font-weight:700;}
+  body.dark-mode .img-part-chip.active{background:rgba(124,58,237,.22);color:#a78bfa;}
+  .img-part-chip.disabled-cap{opacity:.42;}
+  .img-side-badge{font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;background:rgba(124,58,237,.22);color:var(--purple);}
+  body.dark-mode .img-side-badge{background:rgba(167,139,250,.25);color:#c4b5fd;}
+  .img-select{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 11px;color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:13px;outline:none;cursor:pointer;}
+  .img-select:focus{border-color:var(--purple);}
+  .img-quick-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  .img-quick-btn{cursor:pointer;padding:4px 9px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text2);font-size:11px;font-weight:500;font-family:'Noto Sans KR',sans-serif;transition:all .15s;}
+  .img-quick-btn:hover{border-color:var(--purple);color:var(--purple);}
+  body.dark-mode .img-quick-btn:hover{color:#a78bfa;}
+  .img-quick-btn.active{background:rgba(124,58,237,.14);border-color:var(--purple);color:var(--purple);font-weight:700;}
+  body.dark-mode .img-quick-btn.active{background:rgba(124,58,237,.22);color:#a78bfa;}
+  .img-sub-group{font-size:11px;font-weight:600;color:var(--text3);margin:12px 0 7px;}
+  .img-warn-box{display:none;margin-top:12px;padding:10px 14px;border-radius:8px;background:rgba(220,38,38,.09);border:1.5px solid var(--red);color:var(--red);font-size:13px;font-weight:700;line-height:1.5;}
+  body.dark-mode .img-warn-box{background:rgba(239,68,68,.15);}
+  .img-warn-box.show{display:block;}
+  .img-cap-hint{display:none;margin-top:8px;font-size:12px;color:var(--red);font-weight:600;}
+  .img-cap-hint.show{display:block;}
+  .img-pop .popup-opts{grid-template-columns:1fr 1fr;}
+  .img-pop .pop-btn.sel{background:rgba(124,58,237,.18);border-color:var(--purple);color:var(--purple);}
+  body.dark-mode .img-pop .pop-btn.sel{background:rgba(124,58,237,.25);color:#a78bfa;}
+  #imgOutputText{font-size:13px;line-height:1.95;font-family:'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif;white-space:pre-wrap;}
+  #imgReferralText{font-size:13px;line-height:1.85;font-family:'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:var(--text);word-break:keep-all;}
+  .img-ref-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+  .img-inj-wrap{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);font-weight:500;}
+  .img-inj-wrap input[type=date]{padding:4px 8px;font-size:12px;border-radius:6px;}
+  .img-inj-clear{display:none;background:transparent;border:1px solid var(--border);border-radius:5px;padding:3px 7px;color:var(--text3);font-size:11px;cursor:pointer;line-height:1.2;transition:all .15s;}
+  .img-inj-clear.show{display:inline-block;}
+  .img-inj-clear:hover{border-color:var(--red);color:var(--red);}
+  .c-img-part{color:var(--purple);font-weight:600;}
+  body.dark-mode .c-img-part{color:#a78bfa;}
+  .img-missing-hint{font-size:11px;color:var(--text3);margin-top:10px;line-height:1.5;}
 </style>
 </head>
 <body>
@@ -309,7 +376,7 @@
 <div class="header">
   <div class="sub">Oriental Medicine Chart</div>
   <h1>차트 작성기</h1>
-  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.04 v7.8</div>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.05 v7.9</div>
   <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
     <button onclick="document.getElementById('changelogOverlay').classList.add('open')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📋 수정내역</button>
     <button id="themeToggleBtn" onclick="toggleTheme()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🌙 다크 모드</button>
@@ -321,6 +388,7 @@
 <div class="mode-tabs">
   <button class="mode-tab active" id="tab-ta" onclick="setChartMode('ta')">🚗 자동차보험</button>
   <button class="mode-tab" id="tab-gb" onclick="setChartMode('gb')">🏥 건강보험</button>
+  <button class="mode-tab" id="tab-img" onclick="setChartMode('img')">🩻 영상촬영</button>
 </div>
 
 <!-- 수정내역 팝업 -->
@@ -329,7 +397,18 @@
     <div class="popup-title" style="margin-bottom:2px;">📋 수정내역</div>
     <div class="popup-sub" style="margin-bottom:16px;">통합 차트 작성기 업데이트 기록</div>
 
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.04 v7.8 (최신)</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.05 v7.9 (최신)</div>
+    <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">상단 탭에 '🩻 영상촬영' 독립 모드 추가 — 재진환자 포함 CT·MRI 외부 예약 서식 작성·복사 지원 (대경영상의학과 / SM영상의학과, 직접방문 / 픽업필요, 의뢰서 발급)</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">촬영 부위 영문 출력 및 MRI/CT 대문자 표기 적용 — 좌우 구분 없는 부위(Brain·C-spine·T-spine·L-spine·Rib)와 좌우 단일 선택 부위(Shoulder·Elbow·Wrist·Pelvis·Knee·Ankle, 양쪽 불가) 구분</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">MRI 최대 1부위 / CT 최대 2부위 제한 적용 및 CT 2부위 선택 시 붉은 경고("원무과장님과 미리 상의하세요") 표시</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">진료의뢰서 문구 자동 생성·복사창 추가 — 선택적 사고일/수상일 입력(미입력 시 &lt;사고일&gt; 표기), Brain(두통·어지럼증) 및 기타 부위 영문 통증 문구 자동 분기</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">자동차보험·건강보험 기본 정보 상단에도 '↺ 초기화' 버튼 추가 (담당한의사 저장값은 유지하며 전체 입력·선택 항목 초기화)</li>
+    </ul>
+    <div style="height:10px;"></div>
+
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.04 v7.8</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 디자인·앱 개선</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">병원 로고 기반 Windows 데스크톱 앱 아이콘(바탕화면·작업표시줄·창 제목표시줄) 및 파일 속성 버전 메타데이터·DPI 매니페스트 적용</li>
@@ -513,9 +592,13 @@
   </div>
 </div>
 
+<div id="chartModeContainer">
 <!-- 기본 정보 -->
 <div class="card">
-  <div class="card-title">기본 정보</div>
+  <div class="img-card-head">
+    <div class="card-title">기본 정보</div>
+    <button type="button" class="img-reset-btn" onclick="resetChartForm()">↺ 초기화</button>
+  </div>
   <div class="row">
     <div class="fg">
       <div class="lbl">이름</div>
@@ -1212,6 +1295,190 @@
   <button class="btn-copy" id="btnDateTable" style="background:var(--orange);" onclick="copyDateTable()">날짜표 복사</button>
   <button class="btn-copy btn-copy-sub" id="btnDateTableImg" onclick="copyDateTableImage()">🖼️ 이미지로 복사</button>
 </div>
+</div><!-- /#chartModeContainer -->
+
+<!-- ══ 영상촬영 모드 (CT / MRI 예약 서식) ══ -->
+<div id="imgModeContainer">
+  <!-- 환자 및 예약 정보 -->
+  <div class="card">
+    <div class="img-card-head">
+      <div class="card-title">환자 · 예약 정보</div>
+      <button type="button" class="img-reset-btn" onclick="resetImgForm()">↺ 초기화</button>
+    </div>
+
+    <div class="row">
+      <div class="fg">
+        <div class="lbl">보험 구분</div>
+        <div class="chip-row">
+          <div class="img-chip" id="img-ins-ta" onclick="setImgIns('TA')">TA</div>
+          <div class="img-chip" id="img-ins-gb" onclick="setImgIns('건보')">건보</div>
+        </div>
+      </div>
+      <div class="fg">
+        <div class="lbl">내원 구분</div>
+        <div class="chip-row">
+          <div class="img-chip" id="img-visit-in" onclick="setImgVisit('입원')">입원</div>
+          <div class="img-chip" id="img-visit-out" onclick="setImgVisit('외래')">외래</div>
+        </div>
+      </div>
+      <div class="fg">
+        <div class="lbl">환자 이름</div>
+        <input type="text" id="imgPatientName" placeholder="예) 이주영, 이정희2" style="width:165px;" oninput="renderImg()">
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:16px;">
+      <div class="fg">
+        <div class="lbl">예약 날짜</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <input type="date" id="imgDate" onchange="renderImg()">
+          <button type="button" class="img-quick-btn" onclick="setImgQuickDate(0)">오늘</button>
+          <button type="button" class="img-quick-btn" onclick="setImgQuickDate(1)">내일</button>
+          <button type="button" class="img-quick-btn" onclick="setImgQuickDate(2)">모레</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fg" style="margin-top:16px;">
+      <div class="lbl">예약 시간</div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="chip-row" style="gap:6px;">
+          <div class="img-chip active" id="img-ampm-am" onclick="setImgAmPm('오전')" style="padding:8px 14px;">오전</div>
+          <div class="img-chip" id="img-ampm-pm" onclick="setImgAmPm('오후')" style="padding:8px 14px;">오후</div>
+        </div>
+        <select id="imgHour" class="img-select" onchange="onImgTimeSelectChange()" aria-label="예약 시"></select>
+        <select id="imgMin" class="img-select" onchange="onImgTimeSelectChange()" aria-label="예약 분">
+          <option value="0">00분 (정시)</option>
+          <option value="10">10분</option>
+          <option value="20">20분</option>
+          <option value="30">30분</option>
+          <option value="40">40분</option>
+          <option value="50">50분</option>
+        </select>
+      </div>
+      <div class="img-quick-row" id="imgQuickTimes">
+        <button type="button" class="img-quick-btn" data-ampm="오전" data-h="9" data-m="0" onclick="setImgQuickTime('오전',9,0)">오전 9시</button>
+        <button type="button" class="img-quick-btn" data-ampm="오전" data-h="10" data-m="0" onclick="setImgQuickTime('오전',10,0)">오전 10시</button>
+        <button type="button" class="img-quick-btn" data-ampm="오전" data-h="11" data-m="0" onclick="setImgQuickTime('오전',11,0)">오전 11시</button>
+        <button type="button" class="img-quick-btn" data-ampm="오후" data-h="2" data-m="0" onclick="setImgQuickTime('오후',2,0)">오후 2시</button>
+        <button type="button" class="img-quick-btn" data-ampm="오후" data-h="3" data-m="0" onclick="setImgQuickTime('오후',3,0)">오후 3시</button>
+        <button type="button" class="img-quick-btn" data-ampm="오후" data-h="4" data-m="0" onclick="setImgQuickTime('오후',4,0)">오후 4시</button>
+        <button type="button" class="img-quick-btn" data-ampm="오후" data-h="5" data-m="0" onclick="setImgQuickTime('오후',5,0)">오후 5시</button>
+      </div>
+    </div>
+
+    <div class="fg" style="margin-top:16px;">
+      <div class="lbl">촬영 기관</div>
+      <div class="chip-row">
+        <div class="img-chip" id="img-clinic-dk" onclick="setImgClinic('대경영상의학과')">대경영상의학과</div>
+        <div class="img-chip" id="img-clinic-sm" onclick="setImgClinic('SM영상의학과')">SM영상의학과</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 촬영 종류 및 부위 -->
+  <div class="card">
+    <div class="card-title">촬영 종류 · 부위</div>
+
+    <div class="fg">
+      <div class="lbl">촬영 종류 <span id="imgModalityRule" style="color:var(--text3);font-size:10px;margin-left:4px;">(MRI: 1부위만 선택 가능)</span></div>
+      <div class="chip-row">
+        <div class="img-chip active" id="img-mod-mri" onclick="setImgModality('MRI')">MRI</div>
+        <div class="img-chip" id="img-mod-ct" onclick="setImgModality('CT')">CT</div>
+      </div>
+    </div>
+
+    <div class="img-sub-group">좌우 구분 없는 부위</div>
+    <div class="xr-grid" id="imgPartGridSingle">
+      <div class="img-part-chip" data-key="Brain"   data-bi="0" onclick="handleImgPart(this)">뇌 (Brain)</div>
+      <div class="img-part-chip" data-key="C-spine" data-bi="0" onclick="handleImgPart(this)">경추 (C-spine)</div>
+      <div class="img-part-chip" data-key="T-spine" data-bi="0" onclick="handleImgPart(this)">흉추 (T-spine)</div>
+      <div class="img-part-chip" data-key="L-spine" data-bi="0" onclick="handleImgPart(this)">요추 (L-spine)</div>
+      <div class="img-part-chip" data-key="Rib"     data-bi="0" onclick="handleImgPart(this)">늑골 (Rib)</div>
+    </div>
+
+    <div class="img-sub-group">좌우 구분 있는 부위 <span style="font-weight:400;">(한쪽만 선택 가능 · 양쪽 불가)</span></div>
+    <div class="xr-grid" id="imgPartGridSide">
+      <div class="img-part-chip" data-key="Shoulder" data-bi="1" onclick="handleImgPart(this)">어깨 (Shoulder) <span class="bi-arrow">▼</span></div>
+      <div class="img-part-chip" data-key="Elbow"    data-bi="1" onclick="handleImgPart(this)">팔꿈치 (Elbow) <span class="bi-arrow">▼</span></div>
+      <div class="img-part-chip" data-key="Wrist"    data-bi="1" onclick="handleImgPart(this)">손목 (Wrist) <span class="bi-arrow">▼</span></div>
+      <div class="img-part-chip" data-key="Pelvis"   data-bi="1" onclick="handleImgPart(this)">고관절 (Pelvis) <span class="bi-arrow">▼</span></div>
+      <div class="img-part-chip" data-key="Knee"     data-bi="1" onclick="handleImgPart(this)">무릎 (Knee) <span class="bi-arrow">▼</span></div>
+      <div class="img-part-chip" data-key="Ankle"    data-bi="1" onclick="handleImgPart(this)">발목 (Ankle) <span class="bi-arrow">▼</span></div>
+    </div>
+
+    <div class="fg" style="margin-top:14px;">
+      <div class="lbl">기타 부위 직접입력 <span style="color:var(--text3);font-size:10px;">(목록 외 예외 부위, 영문 입력 권장)</span></div>
+      <input type="text" id="imgCustomPart" placeholder="예) Lt Foot, Sternum" style="width:100%;" oninput="onImgCustomPartInput()">
+    </div>
+
+    <div id="imgCapHint" class="img-cap-hint"></div>
+    <div id="imgCtTwoPartsWarn" class="img-warn-box" role="alert">⚠️ 원무과장님과 미리 상의하세요</div>
+  </div>
+
+  <!-- 이동 방법 및 의뢰서 -->
+  <div class="card">
+    <div class="card-title">이동 방법 · 의뢰서</div>
+    <div class="fg">
+      <div class="lbl">이동 방법</div>
+      <div class="chip-row">
+        <div class="img-chip" id="img-tr-direct" onclick="setImgTransport('직접')">직접 방문</div>
+        <div class="img-chip" id="img-tr-pickup" onclick="setImgTransport('픽업')">픽업 필요</div>
+      </div>
+    </div>
+    <div style="margin-top:14px;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;width:fit-content;" onclick="toggleImgReferral()">
+      <span style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;border:2px solid var(--purple);background:var(--purple);flex-shrink:0;transition:all .15s;" id="imgRefBox">
+        <span style="color:#fff;font-size:12px;font-weight:700;display:block;" id="imgRefCheck">✓</span>
+      </span>
+      <span style="font-size:13px;font-weight:600;color:var(--text2);">의뢰서 발급했습니다.</span>
+      <span style="font-size:11px;color:var(--text3);">(체크 해제 시 의뢰서 문구 생략)</span>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- 영상촬영 서식 출력창 -->
+  <div class="output-wrap">
+    <div class="out-label" style="color:var(--purple);">🩻 영상촬영 예약 서식</div>
+    <div id="imgOutputText" style="color:var(--text3);">환자 정보와 촬영 부위를 선택하면 예약 서식이 자동으로 생성됩니다.</div>
+    <div id="imgOutputWarn" class="img-warn-box" style="margin-top:12px;" role="alert">⚠️ CT 2부위 선택됨 — 원무과장님과 미리 상의하세요</div>
+    <div id="imgMissingHint" class="img-missing-hint"></div>
+  </div>
+  <button class="btn-copy" id="btnImgCopy" style="background:var(--purple);" onclick="copyImgForm()">영상촬영 서식 복사</button>
+
+  <div style="height:14px"></div>
+
+  <!-- 진료의뢰서 문구 출력창 -->
+  <div class="output-wrap">
+    <div class="img-ref-head">
+      <div class="out-label" style="margin-bottom:0;color:var(--teal);">📄 진료의뢰서 문구</div>
+      <label class="img-inj-wrap">
+        <span>사고일/수상일(선택)</span>
+        <input type="date" id="imgInjuryDate" onchange="renderImg()">
+        <button type="button" class="img-inj-clear" id="imgInjClearBtn" onclick="clearImgInjuryDate(event)" title="날짜 지우기">✕</button>
+      </label>
+    </div>
+    <div id="imgReferralText"></div>
+    <div class="img-missing-hint" style="margin-top:8px;">사고일 미입력 시 <span style="font-family:'IBM Plex Mono',monospace;">&lt;사고일&gt;</span>로 표기됩니다.</div>
+  </div>
+  <button class="btn-copy" id="btnImgReferralCopy" style="background:var(--teal);" onclick="copyImgReferral()">진료의뢰서 문구 복사</button>
+</div>
+
+<!-- 영상촬영 좌/우 선택 팝업 (한쪽만 선택 가능, 양쪽 불가) -->
+<div class="overlay img-pop" id="imgSideOverlay" onclick="imgSideOC(event)">
+  <div class="popup">
+    <div class="popup-title" id="imgSidePopTitle">부위 선택</div>
+    <div class="popup-sub">좌 / 우 중 한쪽만 선택하세요<br><span style="font-size:11px;color:var(--purple);">※ 양쪽 동시 선택 불가</span></div>
+    <div class="popup-opts">
+      <div class="pop-btn" data-side="Lt" onclick="imgSideSS(this)">왼쪽<span class="pop-side">Lt</span></div>
+      <div class="pop-btn" data-side="Rt" onclick="imgSideSS(this)">오른쪽<span class="pop-side">Rt</span></div>
+    </div>
+    <div class="popup-actions">
+      <button type="button" class="pop-cancel" onclick="imgSideCP()">취소</button>
+      <button type="button" class="pop-confirm" style="background:var(--purple);" onclick="imgSideCF()">확인</button>
+    </div>
+  </div>
+</div>
 
 <!-- 날짜표 이미지 복사 폴백 팝업 (file:// 환경 등) -->
 <div class="overlay" id="dateTableImgOverlay" onclick="if(event.target===this)this.classList.remove('open')">
@@ -1317,7 +1584,8 @@
 
 <script>
 // ══ 상태 ══
-let chartMode='ta'; // 'ta' | 'gb'
+let chartMode='ta'; // 'ta' | 'gb' | 'img'
+let lastChartMode='ta'; // 'ta' | 'gb' (영상촬영 복귀 시 직전 차트 상태 유지용)
 let isTA=false,isGB=false,pType='',seatSelected=null;
 let gbDeadlineMode='auto'; // 'auto' | 'pick' | 'later'
 const xrState={};
@@ -1332,6 +1600,20 @@ let tx2Holiday=false; // 평일 공휴일 여부
 let dosuEnabled=false; // 도수의뢰 활성화 여부
 let dosuDisease='';    // 'S' | 'M' | '상관없음' | ''
 let dosuSilbi='';      // '있음' | '없음' | '모름' | ''
+
+// ── 영상촬영 모드 (CT / MRI) 상태 ──
+let imgIns='';          // 'TA' | '건보' | ''
+let imgVisit='';        // '입원' | '외래' | ''
+let imgAmPm='오전';      // '오전' | '오후'
+let imgHour=9;          // 숫자 (오전: 8~12, 오후: 1~7)
+let imgMin=0;           // 0 | 10 | 20 | 30 | 40 | 50
+let imgClinic='';       // '대경영상의학과' | 'SM영상의학과' | ''
+let imgModality='MRI';  // 'MRI' | 'CT'
+let imgParts=[];        // [{ key: 'Pelvis', side: 'Rt' | 'Lt' | null }]
+let imgTransport='';    // '직접' | '픽업' | ''
+let imgReferral=true;   // 의뢰서 발급 여부 (기본 체크)
+let imgSidePK=null, imgSidePS=null;
+let imgCapTimer=null;
 
 // ── 자보 입원기한: 경상/골절 ──
 let taDeadlineMode='mild'; // 'mild' | 'fracture'
@@ -1757,18 +2039,40 @@ function setGbDeadlineMode(mode){
 }
 
 function setChartMode(mode){
+  const prevMode=chartMode;
   chartMode=mode;
+  const tabTa=document.getElementById('tab-ta');
+  const tabGb=document.getElementById('tab-gb');
+  const tabImg=document.getElementById('tab-img');
+  if(mode==='img'){
+    if(tabTa) tabTa.className='mode-tab';
+    if(tabGb) tabGb.className='mode-tab';
+    if(tabImg) tabImg.className='mode-tab active active-img';
+    document.body.classList.add('mode-img');
+    renderImg();
+    return;
+  }
+  document.body.classList.remove('mode-img');
   // 탭 UI
   if(mode==='gb'){
-    document.getElementById('tab-gb').className='mode-tab active active-gb';
-    document.getElementById('tab-ta').className='mode-tab';
+    if(tabGb) tabGb.className='mode-tab active active-gb';
+    if(tabTa) tabTa.className='mode-tab';
+    if(tabImg) tabImg.className='mode-tab';
   } else {
-    document.getElementById('tab-ta').className='mode-tab active';
-    document.getElementById('tab-gb').className='mode-tab';
+    if(tabTa) tabTa.className='mode-tab active';
+    if(tabGb) tabGb.className='mode-tab';
+    if(tabImg) tabImg.className='mode-tab';
   }
   // body 클래스
   document.body.classList.toggle('mode-gb',mode==='gb');
   document.body.classList.toggle('mode-ta',mode==='ta');
+  // 영상촬영에서 직전 자보/건보 탭으로 복귀 시 작성 중이던 차트 유지
+  if(prevMode==='img'&&mode===lastChartMode){
+    updateModeBadge();
+    render();
+    return;
+  }
+  lastChartMode=mode;
   // 상태 초기화
   isTA=(mode==='ta'); isGB=(mode==='gb'); pType='';
   gbDeadlineMode='auto';
@@ -1841,6 +2145,51 @@ function setChartMode(mode){
   }
   updateModeBadge();
   render();
+}
+
+function resetChartForm(){
+  const curMode=(chartMode==='gb')?'gb':'ta';
+  // 텍스트·메모 입력란 초기화 (담당한의사 doctorName은 저장값 유지)
+  ['patientName','accidentDesc','otherHospital','otherHospitalGB','xrCustomInput',
+   'ictOutCustom','ictAmCustom','ictPmCustom','tx2TimeInput','specialNote','phNote',
+   'dosuNote','dosuCourse','dosuTotal'].forEach(id=>imgClearInputEl(id));
+  // 날짜 초기화 (초진일은 오늘 날짜로 복원, 수상일·입원기한 선택일은 비움)
+  const t=new Date();
+  const today=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+  const setDate=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v;};
+  setDate('injuryDate','');
+  setDate('gbDeadlinePick','');
+  setDate('injuryDateGB','');
+  setDate('firstVisitDate',today);
+  setDate('firstVisitDateGB',today);
+  // C/C 선택·입력·라벨수정·NRS/ROM/PE 초기화
+  Object.keys(ccExtra).forEach(k=>delete ccExtra[k]);
+  document.querySelectorAll('#ccList .cc-item').forEach(item=>{
+    const hdr=item.querySelector('.cc-header');
+    if(hdr) hdr.classList.remove('active');
+    const lblInput=item.querySelector('.cc-label-input');
+    if(lblInput) lblInput.remove();
+    const lbl=item.querySelector('.cc-label');
+    if(lbl){lbl.textContent=item.dataset.key||'';lbl.style.display='';}
+    item.querySelectorAll('.cc-detail input').forEach(inp=>{
+      inp.value='';
+      if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(inp);
+    });
+    const nrsRow=item.querySelector('.nrs-row');
+    if(nrsRow) nrsRow.classList.remove('open');
+    updateCCExtraUI(item);
+  });
+  // ICT 부위수 버튼 · 침치료만 잠금 · 2차치료 공휴일/시간칩 초기화
+  document.getElementById('ict-out-1')?.classList.remove('active');
+  document.getElementById('ict-out-2')?.classList.remove('active');
+  document.querySelectorAll('.chip-row.exclusive-on').forEach(r=>r.classList.remove('exclusive-on'));
+  const tx2HBox=document.getElementById('tx2HolidayBox');
+  const tx2HChk=document.getElementById('tx2HolidayCheck');
+  if(tx2HBox){tx2HBox.style.background='var(--surface2)';tx2HBox.style.borderColor='var(--border)';}
+  if(tx2HChk) tx2HChk.style.display='none';
+  document.querySelectorAll('#tx2TimeChips .act-chip').forEach(c=>c.classList.remove('active'));
+  // 현재 모드(자보/건보) 전체 선택 상태 초기화 및 기본값 복원
+  setChartMode(curMode);
 }
 
 // ── 변증 데이터 (KCD 117종, 통계청 한의병증 U50-U79) ──
@@ -3783,8 +4132,431 @@ function flushAllImeGuards(){
     }
   });
 })();
+// ── 영상촬영 모드 (CT / MRI) 로직 ──
+const IMG_PART_LABELS={
+  'Brain':'뇌 (Brain)',
+  'C-spine':'경추 (C-spine)',
+  'T-spine':'흉추 (T-spine)',
+  'L-spine':'요추 (L-spine)',
+  'Rib':'늑골 (Rib)',
+  'Shoulder':'어깨 (Shoulder)',
+  'Elbow':'팔꿈치 (Elbow)',
+  'Wrist':'손목 (Wrist)',
+  'Pelvis':'고관절 (Pelvis)',
+  'Knee':'무릎 (Knee)',
+  'Ankle':'발목 (Ankle)'
+};
+const IMG_DOW=['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+
+function imgClearInputEl(id){
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.value='';
+  if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(el);
+}
+function showImgCapHint(msg){
+  const el=document.getElementById('imgCapHint');
+  if(!el) return;
+  if(imgCapTimer){clearTimeout(imgCapTimer);imgCapTimer=null;}
+  if(!msg){el.textContent='';el.classList.remove('show');return;}
+  el.textContent=msg;
+  el.classList.add('show');
+  imgCapTimer=setTimeout(()=>{el.classList.remove('show');imgCapTimer=null;},3200);
+}
+function setImgIns(val){
+  imgIns=(imgIns===val)?'':val;
+  const ta=document.getElementById('img-ins-ta');
+  const gb=document.getElementById('img-ins-gb');
+  if(ta) ta.className='img-chip'+(imgIns==='TA'?' active-blue':'');
+  if(gb) gb.className='img-chip'+(imgIns==='건보'?' active-green':'');
+  renderImg();
+}
+function setImgVisit(val){
+  imgVisit=(imgVisit===val)?'':val;
+  const vIn=document.getElementById('img-visit-in');
+  const vOut=document.getElementById('img-visit-out');
+  if(vIn) vIn.className='img-chip'+(imgVisit==='입원'?' active-teal':'');
+  if(vOut) vOut.className='img-chip'+(imgVisit==='외래'?' active-teal':'');
+  renderImg();
+}
+function setImgClinic(val){
+  imgClinic=(imgClinic===val)?'':val;
+  const dk=document.getElementById('img-clinic-dk');
+  const sm=document.getElementById('img-clinic-sm');
+  if(dk) dk.className='img-chip'+(imgClinic==='대경영상의학과'?' active':'');
+  if(sm) sm.className='img-chip'+(imgClinic==='SM영상의학과'?' active':'');
+  renderImg();
+}
+function setImgQuickDate(offsetDays){
+  const d=new Date();
+  d.setDate(d.getDate()+offsetDays);
+  const str=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const el=document.getElementById('imgDate');
+  if(el) el.value=str;
+  renderImg();
+}
+function syncImgHourOptions(){
+  const sel=document.getElementById('imgHour');
+  if(!sel) return;
+  const hours=imgAmPm==='오전'?[8,9,10,11,12]:[1,2,3,4,5,6,7];
+  if(!hours.includes(imgHour)) imgHour=imgAmPm==='오전'?9:2;
+  sel.innerHTML=hours.map(h=>`<option value="${h}">${h}시</option>`).join('');
+  sel.value=String(imgHour);
+  const minSel=document.getElementById('imgMin');
+  if(minSel) minSel.value=String(imgMin);
+  const amEl=document.getElementById('img-ampm-am');
+  const pmEl=document.getElementById('img-ampm-pm');
+  if(amEl) amEl.classList.toggle('active',imgAmPm==='오전');
+  if(pmEl) pmEl.classList.toggle('active',imgAmPm==='오후');
+  syncImgQuickTimeHighlight();
+}
+function syncImgQuickTimeHighlight(){
+  document.querySelectorAll('#imgQuickTimes .img-quick-btn').forEach(btn=>{
+    const match=(btn.dataset.ampm===imgAmPm && Number(btn.dataset.h)===imgHour && Number(btn.dataset.m)===imgMin);
+    btn.classList.toggle('active',match);
+  });
+}
+function setImgAmPm(ap){
+  imgAmPm=ap;
+  syncImgHourOptions();
+  renderImg();
+}
+function onImgTimeSelectChange(){
+  const hEl=document.getElementById('imgHour');
+  const mEl=document.getElementById('imgMin');
+  if(hEl) imgHour=parseInt(hEl.value,10)||9;
+  if(mEl) imgMin=parseInt(mEl.value,10)||0;
+  syncImgQuickTimeHighlight();
+  renderImg();
+}
+function setImgQuickTime(ap,h,m){
+  imgAmPm=ap;
+  imgHour=h;
+  imgMin=m;
+  syncImgHourOptions();
+  renderImg();
+}
+function getImgCustomPart(){
+  const el=document.getElementById('imgCustomPart');
+  return el?el.value.trim():'';
+}
+function getImgSelectedTexts(){
+  const list=imgParts.map(p=>p.side?`${p.side} ${p.key}`:p.key);
+  const custom=getImgCustomPart();
+  if(custom) list.push(custom);
+  return list;
+}
+function syncImgPartChips(){
+  const custom=getImgCustomPart();
+  const total=imgParts.length+(custom?1:0);
+  const atCtCap=(imgModality==='CT'&&total>=2);
+  document.querySelectorAll('#imgPartGridSingle .img-part-chip, #imgPartGridSide .img-part-chip').forEach(el=>{
+    const k=el.dataset.key;
+    const found=imgParts.find(p=>p.key===k);
+    const oldBadge=el.querySelector('.img-side-badge');
+    if(oldBadge) oldBadge.remove();
+    if(found){
+      el.classList.add('active');
+      el.classList.remove('disabled-cap');
+      if(found.side){
+        const b=document.createElement('span');
+        b.className='img-side-badge';
+        b.textContent=found.side;
+        el.appendChild(b);
+      }
+    } else {
+      el.classList.remove('active');
+      el.classList.toggle('disabled-cap',atCtCap);
+    }
+  });
+  const showWarn=(imgModality==='CT'&&total>=2);
+  const w1=document.getElementById('imgCtTwoPartsWarn');
+  const w2=document.getElementById('imgOutputWarn');
+  if(w1) w1.classList.toggle('show',showWarn);
+  if(w2) w2.classList.toggle('show',showWarn);
+}
+function setImgModality(mod){
+  imgModality=mod;
+  const mriEl=document.getElementById('img-mod-mri');
+  const ctEl=document.getElementById('img-mod-ct');
+  if(mriEl) mriEl.className='img-chip'+(mod==='MRI'?' active':'');
+  if(ctEl) ctEl.className='img-chip'+(mod==='CT'?' active-orange':'');
+  const ruleEl=document.getElementById('imgModalityRule');
+  if(ruleEl){
+    ruleEl.textContent=mod==='MRI'
+      ?'(MRI: 1부위만 선택 가능)'
+      :'(CT: 최대 2부위 선택 가능 · 2부위 시 원무과장님 상의 필요)';
+  }
+  showImgCapHint('');
+  if(mod==='MRI'){
+    if(imgParts.length>1) imgParts=imgParts.slice(0,1);
+    if(imgParts.length>=1&&getImgCustomPart()) imgClearInputEl('imgCustomPart');
+  }
+  syncImgPartChips();
+  renderImg();
+}
+function handleImgPart(el){
+  const k=el.dataset.key;
+  const isBi=el.dataset.bi==='1';
+  const idx=imgParts.findIndex(p=>p.key===k);
+  const custom=getImgCustomPart();
+  const total=imgParts.length+(custom?1:0);
+  showImgCapHint('');
+
+  if(!isBi){
+    if(idx!==-1){
+      imgParts.splice(idx,1);
+    } else if(imgModality==='MRI'){
+      imgParts=[{key:k,side:null}];
+      if(custom) imgClearInputEl('imgCustomPart');
+    } else {
+      if(total>=2){
+        showImgCapHint('CT는 최대 2부위까지 선택할 수 있습니다. 기존 부위를 먼저 해제하세요.');
+        return;
+      }
+      imgParts.push({key:k,side:null});
+    }
+    syncImgPartChips();
+    renderImg();
+    return;
+  }
+
+  // 좌우 구분 부위 — 한쪽(Lt / Rt)만 선택 가능
+  if(idx===-1&&imgModality==='CT'&&total>=2){
+    showImgCapHint('CT는 최대 2부위까지 선택할 수 있습니다. 기존 부위를 먼저 해제하세요.');
+    return;
+  }
+  imgSidePK=k;
+  imgSidePS=(idx!==-1)?imgParts[idx].side:null;
+  const titleEl=document.getElementById('imgSidePopTitle');
+  if(titleEl) titleEl.textContent=IMG_PART_LABELS[k]||k;
+  document.querySelectorAll('#imgSideOverlay .pop-btn').forEach(b=>b.classList.toggle('sel',b.dataset.side===imgSidePS));
+  document.getElementById('imgSideOverlay').classList.add('open');
+}
+function imgSideOC(e){if(e.target===document.getElementById('imgSideOverlay'))imgSideCP();}
+function imgSideSS(b){
+  imgSidePS=(imgSidePS===b.dataset.side)?null:b.dataset.side;
+  document.querySelectorAll('#imgSideOverlay .pop-btn').forEach(x=>x.classList.toggle('sel',x.dataset.side===imgSidePS));
+}
+function imgSideCP(){
+  document.getElementById('imgSideOverlay').classList.remove('open');
+  imgSidePK=null;
+  imgSidePS=null;
+}
+function imgSideCF(){
+  if(imgSidePK){
+    const idx=imgParts.findIndex(p=>p.key===imgSidePK);
+    const custom=getImgCustomPart();
+    if(!imgSidePS){
+      if(idx!==-1) imgParts.splice(idx,1);
+    } else if(idx!==-1){
+      imgParts[idx].side=imgSidePS;
+    } else if(imgModality==='MRI'){
+      imgParts=[{key:imgSidePK,side:imgSidePS}];
+      if(custom) imgClearInputEl('imgCustomPart');
+    } else {
+      const total=imgParts.length+(custom?1:0);
+      if(total<2) imgParts.push({key:imgSidePK,side:imgSidePS});
+    }
+    syncImgPartChips();
+    renderImg();
+  }
+  imgSideCP();
+}
+function onImgCustomPartInput(){
+  const custom=getImgCustomPart();
+  showImgCapHint('');
+  if(custom){
+    if(imgModality==='MRI'&&imgParts.length>0){
+      imgParts=[];
+    } else if(imgModality==='CT'&&imgParts.length>=2){
+      imgParts=imgParts.slice(0,1);
+    }
+  }
+  syncImgPartChips();
+  renderImg();
+}
+function setImgTransport(val){
+  imgTransport=(imgTransport===val)?'':val;
+  const dEl=document.getElementById('img-tr-direct');
+  const pEl=document.getElementById('img-tr-pickup');
+  if(dEl) dEl.className='img-chip'+(imgTransport==='직접'?' active-green':'');
+  if(pEl) pEl.className='img-chip'+(imgTransport==='픽업'?' active-orange':'');
+  renderImg();
+}
+function toggleImgReferral(){
+  imgReferral=!imgReferral;
+  const box=document.getElementById('imgRefBox');
+  const chk=document.getElementById('imgRefCheck');
+  if(box){
+    box.style.background=imgReferral?'var(--purple)':'var(--surface2)';
+    box.style.borderColor=imgReferral?'var(--purple)':'var(--border)';
+  }
+  if(chk) chk.style.display=imgReferral?'block':'none';
+  renderImg();
+}
+function resetImgForm(){
+  imgIns=''; imgVisit=''; imgClinic=''; imgTransport='';
+  imgAmPm='오전'; imgHour=9; imgMin=0;
+  imgModality='MRI'; imgParts=[]; imgReferral=true;
+  imgClearInputEl('imgPatientName');
+  imgClearInputEl('imgCustomPart');
+  setImgQuickDate(0);
+  syncImgHourOptions();
+  ['img-ins-ta','img-ins-gb','img-visit-in','img-visit-out','img-clinic-dk','img-clinic-sm','img-tr-direct','img-tr-pickup'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.className='img-chip';
+  });
+  const mriEl=document.getElementById('img-mod-mri');
+  const ctEl=document.getElementById('img-mod-ct');
+  if(mriEl) mriEl.className='img-chip active';
+  if(ctEl) ctEl.className='img-chip';
+  const ruleEl=document.getElementById('imgModalityRule');
+  if(ruleEl) ruleEl.textContent='(MRI: 1부위만 선택 가능)';
+  const box=document.getElementById('imgRefBox');
+  const chk=document.getElementById('imgRefCheck');
+  if(box){box.style.background='var(--purple)';box.style.borderColor='var(--purple)';}
+  if(chk) chk.style.display='block';
+  const injEl=document.getElementById('imgInjuryDate');
+  if(injEl) injEl.value='';
+  showImgCapHint('');
+  syncImgPartChips();
+  renderImg();
+}
+function clearImgInjuryDate(e){
+  if(e){e.preventDefault();e.stopPropagation();}
+  const el=document.getElementById('imgInjuryDate');
+  if(el) el.value='';
+  renderImg();
+}
+function fmtImgInjuryDate(val){
+  if(!val) return '';
+  const parts=val.split('-').map(Number);
+  if(parts.length!==3||parts.some(isNaN)) return '';
+  return `${parts[0]}.${String(parts[1]).padStart(2,'0')}.${String(parts[2]).padStart(2,'0')}`;
+}
+function fmtImgDate(val){
+  if(!val) return '';
+  const parts=val.split('-').map(Number);
+  if(parts.length!==3||parts.some(isNaN)) return '';
+  const dt=new Date(parts[0],parts[1]-1,parts[2]);
+  return `${parts[1]}.${parts[2]} ${IMG_DOW[dt.getDay()]}`;
+}
+function fmtImgTime(){
+  return imgMin>0?`${imgAmPm} ${imgHour}시 ${imgMin}분`:`${imgAmPm} ${imgHour}시`;
+}
+function buildImgLines(){
+  const rawName=(document.getElementById('imgPatientName')?.value||'').trim();
+  const nameStr=rawName?(rawName.endsWith('님')?rawName:rawName+'님'):'OOO님';
+  const headTag=(imgIns||'[TA/건보]')+'/'+(imgVisit||'[입원/외래]');
+  const line1=`${headTag} ${nameStr}`;
+
+  const dateVal=document.getElementById('imgDate')?.value||'';
+  const dateStr=fmtImgDate(dateVal)||'[날짜]';
+  const timeStr=fmtImgTime();
+  const clinicStr=imgClinic||'[촬영기관]';
+  const line2=`${dateStr} ${timeStr} ${clinicStr}`;
+
+  const partTexts=getImgSelectedTexts();
+  const partStr=partTexts.length?partTexts.join(', '):'[촬영부위]';
+  const line3=`${partStr} ${imgModality} 예약부탁드립니다.`;
+
+  let line4='';
+  if(imgTransport==='직접'){
+    line4=imgReferral?'직접가시고 의뢰서 발급했습니다.':'직접 가십니다.';
+  } else if(imgTransport==='픽업'){
+    line4=imgReferral?'픽업 필요하시고 의뢰서 발급했습니다.':'픽업 필요합니다.';
+  } else {
+    line4=imgReferral?'[이동방법] 의뢰서 발급했습니다.':'[이동방법]';
+  }
+  return [line1,line2,line3,line4];
+}
+function buildImgReferralText(){
+  const injVal=document.getElementById('imgInjuryDate')?.value||'';
+  const injStr=fmtImgInjuryDate(injVal);
+  let prefix='';
+  if(imgIns==='건보'){
+    prefix=injStr
+      ?`상기인은 ${injStr}부터 상기 병명 해당 증세 발하여 본원 치료중인 환자로서`
+      :'상기인은 상기 병명 해당 증세 발하여 본원 치료중인 환자로서';
+  } else {
+    prefix=`상기인은 ${injStr||'<사고일>'} 교통사고로 인해 상기 병명 해당 증세 발하여 상기일부터 본원 치료중인 환자로서`;
+  }
+
+  const partTexts=getImgSelectedTexts();
+  const hasBrain=partTexts.some(p=>/^brain$/i.test(p));
+  const nonBrainParts=partTexts.filter(p=>!/^brain$/i.test(p));
+
+  let symptomClause='';
+  let examClause='';
+  if(!partTexts.length){
+    symptomClause='[촬영부위] 통증 지속되어';
+    examClause=`[촬영부위] ${imgModality} 검사`;
+  } else if(hasBrain&&!nonBrainParts.length){
+    symptomClause='두통, 어지럼증 등 증세 지속되어';
+    examClause=`Brain-${imgModality} 검사`;
+  } else if(!hasBrain){
+    const pStr=nonBrainParts.join(', ');
+    symptomClause=`${pStr} 통증 지속되어`;
+    examClause=`${pStr} ${imgModality} 검사`;
+  } else {
+    const otherStr=nonBrainParts.join(', ');
+    symptomClause=`두통, 어지럼증 및 ${otherStr} 통증 지속되어`;
+    examClause=`${partTexts.join(', ')} ${imgModality} 검사`;
+  }
+  return `${prefix} ${symptomClause} ${examClause} 요할 것으로 사료되어 진료 의뢰하오니 고진선처 바랍니다.`;
+}
+function renderImg(){
+  const outEl=document.getElementById('imgOutputText');
+  const missEl=document.getElementById('imgMissingHint');
+  if(!outEl) return;
+  const lines=buildImgLines();
+  const rawName=(document.getElementById('imgPatientName')?.value||'').trim();
+  const dateVal=document.getElementById('imgDate')?.value||'';
+  const partTexts=getImgSelectedTexts();
+
+  const missing=[];
+  if(!imgIns) missing.push('보험구분');
+  if(!imgVisit) missing.push('내원구분');
+  if(!rawName) missing.push('환자이름');
+  if(!dateVal) missing.push('예약날짜');
+  if(!imgClinic) missing.push('촬영기관');
+  if(!partTexts.length) missing.push('촬영부위');
+  if(!imgTransport) missing.push('이동방법');
+
+  outEl.style.color='var(--text)';
+  outEl.innerHTML=lines.map((l,idx)=>{
+    const cls=idx===0?'c-blue':idx===2?'c-img-part':'c-text';
+    return `<div class="${cls}">${escHtml(l)}</div>`;
+  }).join('');
+
+  if(missEl){
+    missEl.textContent=missing.length?`미선택 항목: ${missing.join(' · ')}`:'';
+  }
+
+  const refEl=document.getElementById('imgReferralText');
+  if(refEl) refEl.textContent=buildImgReferralText();
+  const clearBtn=document.getElementById('imgInjClearBtn');
+  const injVal=document.getElementById('imgInjuryDate')?.value||'';
+  if(clearBtn) clearBtn.classList.toggle('show',!!injVal);
+
+  syncImgPartChips();
+}
+function copyImgForm(){
+  flushAllImeGuards();
+  const text=buildImgLines().join('\n');
+  const btn=document.getElementById('btnImgCopy');
+  doCopy(text,btn,'영상촬영 서식 복사');
+}
+function copyImgReferral(){
+  flushAllImeGuards();
+  const text=buildImgReferralText();
+  const btn=document.getElementById('btnImgReferralCopy');
+  doCopy(text,btn,'진료의뢰서 문구 복사');
+}
+
 // ── GitHub 릴리즈 버전 확인 ──
-const APP_VERSION='7.8';
+const APP_VERSION='7.9';
 const GITHUB_RELEASES_URL='https://github.com/tardisdoctordalek-wq/tonghap-chart/releases';
 const GITHUB_LATEST_API='https://api.github.com/repos/tardisdoctordalek-wq/tonghap-chart/releases/latest';
 function parseVersionNums(v){
@@ -3858,6 +4630,8 @@ async function checkLatestRelease(){
   if(fv&&!fv.value) fv.value=today;
   const fvgb=document.getElementById('firstVisitDateGB');
   if(fvgb&&!fvgb.value) fvgb.value=today;
+  const imgDateEl=document.getElementById('imgDate');
+  if(imgDateEl&&!imgDateEl.value) imgDateEl.value=today;
 
   // 2-1. 담당한의사 저장값 복원
   const dn=document.getElementById('doctorName');
@@ -3866,6 +4640,10 @@ async function checkLatestRelease(){
 
   // 2-2. C/C NRS·ROM 버튼 생성
   initCCExtra();
+
+  // 2-3. 영상촬영 시간 드롭다운 및 초기 렌더
+  syncImgHourOptions();
+  renderImg();
 
   // 3. tx2 초기 상태
   tx2Mode='consec';
