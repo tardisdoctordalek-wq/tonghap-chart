@@ -3,8 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>261205 통합차트</title>
+<title>261206 통합차트</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23769E7E'/%3E%3Cstop offset='100%25' stop-color='%23517659'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M13 17h19v10.5H22.2v9H32V47H13V17zm28.5 0H51v10.5h-9.5V17zm0 19.5H51V47h-9.5V36.5z'/%3E%3C/svg%3E">
+<!--
+[261206 업데이트 - v8.0]
+- C/C 증상·온셋, 사고 경위, 타병원 치료(자보·건보), 특이사항, P/H, 도수의뢰(치료 요청·권장코스·총 진행) 입력칸을 엔터 줄바꿈·자동 높이 확장(<textarea class="auto-grow">)으로 개선
+  · 평소에는 기존과 같은 1줄 높이 유지, 엔터 입력 또는 긴 줄 자동 줄바꿈 시 1줄씩 자연스럽게 확장되고 지우거나 초기화 시 다시 1줄로 축소
+  · 환자차트·치료플랜·도수의뢰 미리보기와 복사 텍스트의 줄바꿈을 100% 일치시킴 (P/H·특이사항·타병원진료·경위 등 라벨 항목은 2줄 이상 입력 시 라벨 다음 줄부터 출력, 건보 C/C 앞 공백 들여쓰기 전 줄 적용, '문진:' 요약 줄은 ', ' 한 줄 유지)
+  · 골절 부위 자동 특이사항 연동(syncFxSpecialNote) 시 줄바꿈 입력 내용 유지 및 높이 자동 재계산
+  · 숨김 토글(C/C·도수의뢰·모드 전환) 및 한글 IME 복구 시에도 입력칸 높이 자동 동기화
+- 버전 체계 v8.0 개편 및 소수점 단위(소규모 +0.01 / 대규모 +0.1) 자동 버전 비교(compareVersions) 지원
+-->
 <!--
 [261205 업데이트 - v7.9]
 - 상단 모드 탭에 '🩻 영상촬영' 독립 모드 추가 (재진환자 포함 CT·MRI 외부 영상촬영 예약 서식 및 진료의뢰서 문구 작성용)
@@ -123,6 +132,7 @@
   input::placeholder,textarea::placeholder{color:var(--text3);}
   #patientName{width:160px;}
   textarea{resize:vertical;width:100%;min-height:72px;line-height:1.6;}
+  textarea.auto-grow{display:block;width:100%;min-height:0;resize:none;overflow-y:hidden;line-height:1.5;box-sizing:border-box;}
   .chip-row{display:flex;gap:8px;flex-wrap:wrap;}
   .chip{cursor:pointer;padding:8px 17px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:13px;font-weight:500;user-select:none;transition:all .15s;}
   .seat-chip{cursor:pointer;padding:8px 15px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:13px;font-weight:500;user-select:none;transition:all .15s;}
@@ -152,9 +162,9 @@
   .dl-hint{font-size:12px;color:var(--text3);}
   .output-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:20px 24px;width:100%;max-width:740px;margin-bottom:14px;}
   .out-label{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.25em;color:var(--text3);text-transform:uppercase;margin-bottom:12px;}
-  #outputText{font-size:8pt;line-height:1.95;font-family:'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif;}
-  #chartText{font-size:8pt;line-height:1.95;font-family:'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif;}
-  #dosuText{font-size:8pt;line-height:1.95;font-family:'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif;}
+  #outputText{font-size:8pt;line-height:1.95;font-family:'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif;white-space:pre-wrap;}
+  #chartText{font-size:8pt;line-height:1.95;font-family:'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif;white-space:pre-wrap;}
+  #dosuText{font-size:8pt;line-height:1.95;font-family:'맑은 고딕','Malgun Gothic','Apple SD Gothic Neo',sans-serif;white-space:pre-wrap;}
   .c-blue{color:var(--accent);font-weight:700;}.c-yellow{color:var(--yellow);}.c-purple{color:#a78bfa;}.c-green{color:var(--green);font-weight:600;}.c-cyan{color:#22d3ee;}.c-pink{color:var(--pink);}.c-teal{color:var(--teal);}.c-orange{color:var(--orange);}.c-text{color:var(--text);}
   .divider{width:100%;max-width:740px;height:1px;background:var(--border);margin:2px 0 14px;}
   .btn-copy{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:12px 32px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;letter-spacing:.03em;transition:opacity .15s,transform .1s;}
@@ -215,8 +225,8 @@
   .cc-header.active .cc-label{color:var(--accent);}
   .cc-detail{display:none;margin-top:6px;padding-left:4px;}
   .cc-header.active + .cc-detail{display:block;}
-  .cc-detail input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 11px;color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:13px;outline:none;}
-  .cc-detail input:focus{border-color:var(--accent);}
+  .cc-detail input,.cc-detail textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 11px;color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:13px;outline:none;line-height:1.5;}
+  .cc-detail input:focus,.cc-detail textarea:focus{border-color:var(--accent);}
   /* GB 전용 C/C */
   .cc-edit-btn{margin-left:auto;flex-shrink:0;font-size:11px;color:var(--text3);cursor:pointer;padding:2px 6px;border-radius:4px;border:1px solid transparent;transition:all .15s;user-select:none;}
   .cc-edit-btn:hover{border-color:var(--border);color:var(--text2);background:var(--bg);}
@@ -376,7 +386,7 @@
 <div class="header">
   <div class="sub">Oriental Medicine Chart</div>
   <h1>차트 작성기</h1>
-  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.05 v7.9</div>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.06 v8.0</div>
   <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
     <button onclick="document.getElementById('changelogOverlay').classList.add('open')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📋 수정내역</button>
     <button id="themeToggleBtn" onclick="toggleTheme()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🌙 다크 모드</button>
@@ -397,7 +407,16 @@
     <div class="popup-title" style="margin-bottom:2px;">📋 수정내역</div>
     <div class="popup-sub" style="margin-bottom:16px;">통합 차트 작성기 업데이트 기록</div>
 
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.05 v7.9 (최신)</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.06 v8.0 (최신)</div>
+    <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 입력 가독성 개선</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">서술형 입력칸(C/C 증상·온셋, 사고 경위, 타병원 치료, 특이사항, P/H, 도수의뢰) 엔터 줄바꿈 및 자동 높이 확장 적용 — 평소 1줄 유지, 엔터 입력·자동 줄바꿈 시 1줄씩 자동 확장</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">치료플랜·환자차트·도수의뢰 출력 미리보기와 복사 텍스트 줄바꿈 100% 일치 — P/H·특이사항·타병원진료·경위 등 라벨 항목은 2줄 이상 입력 시 라벨 다음 줄부터 출력 ('문진:' 요약은 ', ' 한 줄 유지, 건보 C/C 앞 공백 들여쓰기 전 줄 적용)</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">골절 특이사항 자동 기입 시 줄바꿈 내용 유지 및 입력칸 높이 자동 동기화</li>
+    </ul>
+    <div style="height:10px;"></div>
+
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.05 v7.9</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">상단 탭에 '🩻 영상촬영' 독립 모드 추가 — 재진환자 포함 CT·MRI 외부 예약 서식 작성·복사 지원 (대경영상의학과 / SM영상의학과, 직접방문 / 픽업필요, 의뢰서 발급)</li>
@@ -643,7 +662,7 @@
   </div>
   <div class="fg" style="margin-bottom:18px;">
     <div class="lbl">사고 경위</div>
-    <textarea id="accidentDesc" placeholder="예) 신호 대기 중 후방 추돌" oninput="render()"></textarea>
+    <textarea id="accidentDesc" class="auto-grow" rows="1" placeholder="예) 신호 대기 중 후방 추돌" oninput="render()"></textarea>
   </div>
   <div class="fg">
     <div class="lbl">좌석 위치</div>
@@ -659,7 +678,7 @@
   </div>
   <div class="fg" style="margin-top:14px;">
     <div class="lbl">타병원 치료</div>
-    <input type="text" id="otherHospital" placeholder="없으면 비워두세요 (기본: x)" style="width:100%" oninput="render()">
+    <textarea id="otherHospital" class="auto-grow" rows="1" placeholder="없으면 비워두세요 (기본: x)" oninput="render()"></textarea>
   </div>
 </div>
 
@@ -674,7 +693,7 @@
   </div>
   <div class="fg" style="margin-top:0;">
     <div class="lbl">타병원 치료</div>
-    <input type="text" id="otherHospitalGB" placeholder="없으면 비워두세요 (기본: x)" style="width:100%" oninput="render()">
+    <textarea id="otherHospitalGB" class="auto-grow" rows="1" placeholder="없으면 비워두세요 (기본: x)" oninput="render()"></textarea>
   </div>
 </div>
 
@@ -692,8 +711,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 통증, 저림" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 통증, 저림" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="요배부">
@@ -703,8 +722,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 통증, 운동제한" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 통증, 운동제한" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="흉복부">
@@ -714,8 +733,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 흉통, 복부 불편감" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 흉통, 복부 불편감" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="상지부">
@@ -725,8 +744,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 어깨 통증, 팔 저림" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 어깨 통증, 팔 저림" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="하지부">
@@ -736,8 +755,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 무릎 통증, 발 저림" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 무릎 통증, 발 저림" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
 
@@ -751,8 +770,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 두통, 어지러움" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 두통, 어지러움" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="소화기질환">
@@ -762,8 +781,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 소화불량, 복부팽만" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 소화불량, 복부팽만" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="부인과질환">
@@ -773,8 +792,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 월경통, 월경불순" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 월경통, 월경불순" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="비뇨생식계질환">
@@ -784,8 +803,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 빈뇨, 야간뇨, 부종" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 빈뇨, 야간뇨, 부종" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="대사성질환">
@@ -795,8 +814,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 피로, 전신권태, 비만" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 피로, 전신권태, 비만" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
     <div class="cc-item" data-key="신경성질환">
@@ -806,8 +825,8 @@
         <span class="cc-edit-btn" onclick="editCCLabel(event,this)">✎ 수정</span>
       </div>
       <div class="cc-detail">
-        <input type="text" placeholder="예) 불면, 불안, 심계항진" oninput="render()">
-        <input type="text" class="cc-onset" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;">
+        <textarea class="auto-grow cc-symptom" rows="1" placeholder="예) 불면, 불안, 심계항진" oninput="render()"></textarea>
+        <textarea class="auto-grow cc-onset" rows="1" placeholder="온셋 (예: 3일 전, chronic)" oninput="render()" style="margin-top:5px;"></textarea>
       </div>
     </div>
   </div>
@@ -1182,9 +1201,9 @@
 
 <div class="card">
   <div class="card-title">특이사항</div>
-  <input type="text" id="specialNote" placeholder="없으면 비워두세요 (기본: x)" style="width:100%;margin-bottom:10px;" oninput="render()">
+  <textarea id="specialNote" class="auto-grow" rows="1" placeholder="없으면 비워두세요 (기본: x)" style="margin-bottom:10px;" oninput="render()"></textarea>
   <div class="lbl" style="margin-bottom:6px;">P / H</div>
-  <input type="text" id="phNote" placeholder="없으면 비워두세요 (기본: X)" style="width:100%" oninput="render()">
+  <textarea id="phNote" class="auto-grow" rows="1" placeholder="없으면 비워두세요 (기본: X)" oninput="render()"></textarea>
 </div>
 
 <div class="card" id="dongsunCard">
@@ -1223,15 +1242,15 @@
   </div>
   <div class="fg" style="margin-bottom:12px;">
     <div class="lbl">치료 요청 / 참고 내용</div>
-    <input type="text" id="dosuNote" placeholder="예) 11월23일 우측 무릎 tkr시술했다고하심. cpm치료는 많이안했다고 말씀하심." style="width:100%" oninput="render()">
+    <textarea id="dosuNote" class="auto-grow" rows="1" placeholder="예) 11월23일 우측 무릎 tkr시술했다고하심. cpm치료는 많이안했다고 말씀하심." oninput="render()"></textarea>
   </div>
   <div class="fg" style="margin-bottom:12px;">
     <div class="lbl">권장코스 <span style="color:var(--text3);font-size:10px;">(미입력 시 기본: 상담부탁드립니다.)</span></div>
-    <input type="text" id="dosuCourse" placeholder="상담부탁드립니다." style="width:100%" oninput="render()">
+    <textarea id="dosuCourse" class="auto-grow" rows="1" placeholder="상담부탁드립니다." oninput="render()"></textarea>
   </div>
   <div class="fg">
     <div class="lbl">총 진행 <span style="color:var(--text3);font-size:10px;">(미입력 시 기본: 상담부탁드립니다.)</span></div>
-    <input type="text" id="dosuTotal" placeholder="상담부탁드립니다." style="width:100%" oninput="render()">
+    <textarea id="dosuTotal" class="auto-grow" rows="1" placeholder="상담부탁드립니다." oninput="render()"></textarea>
   </div>
 </div>
 
@@ -1583,6 +1602,57 @@
 
 
 <script>
+// ══ 멀티라인 자동 확장 & 출력 포맷 유틸 ══
+function autoResize(el){
+  if(!el||!el.classList||!el.classList.contains('auto-grow')) return;
+  if(!el.value){
+    el.style.height='';
+    return;
+  }
+  el.style.height='auto';
+  if(el.scrollHeight<=0){
+    el.style.height='';
+    return;
+  }
+  const cs=getComputedStyle(el);
+  const borderY=(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);
+  el.style.height=(el.scrollHeight+borderY)+'px';
+}
+function autoResizeAll(root){
+  (root||document).querySelectorAll('textarea.auto-grow').forEach(autoResize);
+}
+function normMulti(s){
+  return String(s||'').replace(/\r\n?/g,'\n').trim();
+}
+function flattenOneLine(s){
+  return normMulti(s).split('\n').map(v=>v.trim()).filter(Boolean).join(', ');
+}
+function pushMultiLines(lines,text,cls,prefix='',contPrefix=''){
+  const clean=normMulti(text);
+  if(!clean) return;
+  const parts=clean.split('\n');
+  const label=prefix.trimEnd();
+  if(parts.length>1&&label){
+    lines.push({text:label,cls});
+    parts.forEach(ln=>{
+      const lineText=contPrefix+ln;
+      lines.push({text:lineText,cls,keepBlank:!lineText});
+    });
+    return;
+  }
+  parts.forEach((ln,i)=>{
+    const lineText=(i===0?prefix:contPrefix)+ln;
+    lines.push({text:lineText,cls,keepBlank:!lineText});
+  });
+}
+function renderLinesHtml(lines){
+  return lines.map(l=>`<div class="${l.cls}">${l.text?escHtml(l.text):(l.keepBlank?'&nbsp;':'')}</div>`).join('');
+}
+document.addEventListener('input',e=>{
+  if(e.target&&e.target.classList&&e.target.classList.contains('auto-grow')) autoResize(e.target);
+});
+window.addEventListener('resize',()=>autoResizeAll());
+
 // ══ 상태 ══
 let chartMode='ta'; // 'ta' | 'gb' | 'img'
 let lastChartMode='ta'; // 'ta' | 'gb' (영상촬영 복귀 시 직전 차트 상태 유지용)
@@ -1750,16 +1820,20 @@ function syncFxSpecialNote(){
   if(!el) return;
   const next=buildFxNoteText();
   let cur=el.value;
+  let sep=', ';
   if(lastAutoFxNote){
     const idx=cur.indexOf(lastAutoFxNote);
     if(idx!==-1){
+      const rawAfter=cur.slice(idx+lastAutoFxNote.length);
+      if(/^[ \t]*\r?\n/.test(rawAfter)) sep='\n';
       const before=cur.slice(0,idx).replace(/,\s*$/,'').trim();
-      const after=cur.slice(idx+lastAutoFxNote.length).replace(/^\s*,/,'').trim();
-      cur=[before,after].filter(Boolean).join(', ');
+      const after=rawAfter.replace(/^[ \t]*,?[ \t]*/,'').replace(/^\r?\n/,'').trim();
+      cur=[before,after].filter(Boolean).join(sep);
     }
   }
-  el.value=next?(cur?`${next}, ${cur}`:next):cur;
+  el.value=next?(cur?`${next}${sep}${cur}`:next):cur;
   lastAutoFxNote=next;
+  autoResize(el);
 }
 function setTaDeadlineMode(mode){
   taDeadlineMode=mode;
@@ -2070,6 +2144,7 @@ function setChartMode(mode){
   if(prevMode==='img'&&mode===lastChartMode){
     updateModeBadge();
     render();
+    autoResizeAll();
     return;
   }
   lastChartMode=mode;
@@ -2145,6 +2220,7 @@ function setChartMode(mode){
   }
   updateModeBadge();
   render();
+  autoResizeAll();
 }
 
 function resetChartForm(){
@@ -2171,9 +2247,10 @@ function resetChartForm(){
     if(lblInput) lblInput.remove();
     const lbl=item.querySelector('.cc-label');
     if(lbl){lbl.textContent=item.dataset.key||'';lbl.style.display='';}
-    item.querySelectorAll('.cc-detail input').forEach(inp=>{
+    item.querySelectorAll('.cc-detail input,.cc-detail textarea').forEach(inp=>{
       inp.value='';
       if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(inp);
+      autoResize(inp);
     });
     const nrsRow=item.querySelector('.nrs-row');
     if(nrsRow) nrsRow.classList.remove('open');
@@ -2616,6 +2693,7 @@ function ptCF(){if(ptPK&&ptPS){const s=ptPS,k=ptPK,el=ptPEl,mx=(s==='out')?(ictO
 // ── C/C ──
 function toggleCC(header, key){
   header.classList.toggle('active');
+  if(header.classList.contains('active')) autoResizeAll(header.closest('.cc-item'));
   render();
 }
 
@@ -3095,8 +3173,8 @@ function buildLines(){
     lines.push({text:`물치오전 : ICT${getPTShortWithCustom('am','ictAmCustom').split(',').length}/${getPTShortWithCustom('am','ictAmCustom')}`,cls:'c-teal'});
     lines.push({text:`물치오후 : ICT${getPTShortWithCustom('pm','ictPmCustom').split(',').length}/${getPTShortWithCustom('pm','ictPmCustom')}`,cls:'c-teal'});
     lines.push({text:`입원기한: ${fmtDeadline(dl)}`,cls:'c-green'});
-    const note=document.getElementById('specialNote').value.trim()||'x';
-    lines.push({text:'특이사항: '+note,cls:'c-text'});
+    const note=normMulti(document.getElementById('specialNote').value)||'x';
+    pushMultiLines(lines,note,'c-text','특이사항: ');
     lines.push({text:sep,cls:'c-blue'});
     if(dongsunSteps.length) lines.push({text:`치료동선 : ${inDong}`,cls:'c-cyan'});
     if(xrLater) lines.push({text:'*xr촬영 추후 진행',cls:'c-yellow'});
@@ -3113,8 +3191,8 @@ function buildLines(){
     }
     if(al.length)  lines.push({text:`액팅: ${al.join(' ')}`,cls:'c-purple'});
     if(ictOutCount>0) lines.push({text:`물치 : ICT${ictOutCount}/${getPTShortWithCustom('out','ictOutCustom')}`,cls:'c-teal'});
-    const note2=document.getElementById('specialNote').value.trim()||'x';
-    lines.push({text:'특이사항: '+note2,cls:'c-text'});
+    const note2=normMulti(document.getElementById('specialNote').value)||'x';
+    pushMultiLines(lines,note2,'c-text','특이사항: ');
     lines.push({text:sep,cls:'c-blue'});
     if(dongsunSteps.length) lines.push({text:`치료동선 : ${outDong}`,cls:'c-cyan'});
     if(xrLater) lines.push({text:'*xr촬영 추후 진행',cls:'c-yellow'});
@@ -3235,7 +3313,7 @@ function buildLinesGB(){
     if(ictPM)lines.push({text:`물치오후 : ${ictPM}`,cls:'c-teal'});
     else lines.push({text:'물치오후 : 미선택',cls:'c-teal'});
     lines.push({text:`입원기한: ${fmtDeadline(dl)}`,cls:'c-green'});
-    lines.push({text:'특이사항 : '+(document.getElementById('specialNote').value.trim()||'x'),cls:'c-text'});
+    pushMultiLines(lines,normMulti(document.getElementById('specialNote').value)||'x','c-text','특이사항 : ');
     lines.push({text:sep,cls:'c-blue'});
     if(dongsunSteps.length) lines.push({text:`치료동선 : ${inDong}`,cls:'c-cyan'});
     if(xrLater)lines.push({text:'*xr촬영 추후 진행',cls:'c-yellow'});
@@ -3249,7 +3327,7 @@ function buildLinesGB(){
     if(actLine.length)lines.push({text:`액팅 : ${actLine.join(' ')}`,cls:'c-purple'});
     const ictOut=getICTFormatted('out','ictOutCustom');
     if(ictOut)lines.push({text:`물치 : ${ictOut}`,cls:'c-teal'});
-    lines.push({text:'특이사항 : '+(document.getElementById('specialNote').value.trim()||'x'),cls:'c-text'});
+    pushMultiLines(lines,normMulti(document.getElementById('specialNote').value)||'x','c-text','특이사항 : ');
     lines.push({text:sep,cls:'c-blue'});
     if(dongsunSteps.length) lines.push({text:`치료동선 : ${outDong}`,cls:'c-cyan'});
     if(xrLater)lines.push({text:'*xr촬영 추후 진행',cls:'c-yellow'});
@@ -3281,9 +3359,8 @@ function buildChartNoteGB(){
     if(!h.classList.contains('active'))return;
     const key=item.dataset.key||'';
     const label=h.querySelector('.cc-label')?.textContent.trim()||key;
-    const inputs=item.querySelectorAll('input');
-    const detail=inputs[0]?.value.trim()||'';
-    const onset=inputs[1]?.value.trim()||'';
+    const detail=normMulti(item.querySelector('.cc-detail .cc-symptom')?.value||'');
+    const onset=normMulti(item.querySelector('.cc-detail .cc-onset')?.value||'');
     const mapped=ccMapGB[key]||ccMapGB[label];
     ccChecked.push({key,label,detail,onset,ir:mapped?.ir||''});
     if(mapped?.ir&&!ictParts.includes(mapped.ir))ictParts.push(mapped.ir);
@@ -3299,7 +3376,7 @@ function buildChartNoteGB(){
   // 진찰 단락 (문진·망진·절진·변증·첩약)
   lines.push(BR);
   if(al.includes('첩약'))lines.push({text:'첩약시행',cls:'c-teal'});
-  const munjinDetails=ccChecked.map(c=>c.detail).filter(Boolean).join(', ');
+  const munjinDetails=ccChecked.map(c=>flattenOneLine(c.detail)).filter(Boolean).join(', ');
   lines.push({text:`문진:${munjinDetails||''}`,cls:'c-text'});
   lines.push({text:`망진:${mangjin}`,cls:'c-text'});
   lines.push({text:`절진:${jeoljin}`,cls:'c-text'});
@@ -3330,7 +3407,7 @@ function buildChartNoteGB(){
     lines.push(BR);
     ccChecked.forEach((c,i)=>{
       lines.push({text:`C/C #${i+1}. ${c.label}`,cls:'c-yellow'});
-      if(c.detail)lines.push({text:` ${c.detail}`,cls:'c-text'});
+      if(c.detail)pushMultiLines(lines,c.detail,'c-text',' ',' ');
       getCCExtraLines(c.key).forEach(t=>lines.push({text:` ${t}`,cls:'c-text'}));
     });
   }
@@ -3340,14 +3417,16 @@ function buildChartNoteGB(){
   if(hasOnset){
     lines.push(BR);
     ccChecked.forEach((c,i)=>{
-      if(c.onset)lines.push({text:`O/S #${i+1}. ${c.onset}`,cls:'c-text'});
+      if(c.onset)pushMultiLines(lines,c.onset,'c-text',`O/S #${i+1}. `);
     });
   }
 
   // 타병원·P/H 단락
   lines.push(BR);
-  lines.push({text:'타병원진료 : '+(document.getElementById('otherHospitalGB').value.trim()||'x'),cls:'c-text'});
-  lines.push({text:'P/H - '+(document.getElementById('phNote').value.trim()||''),cls:'c-text'});
+  pushMultiLines(lines,normMulti(document.getElementById('otherHospitalGB').value)||'x','c-text','타병원진료 : ');
+  const phGB=normMulti(document.getElementById('phNote').value);
+  if(phGB)pushMultiLines(lines,phGB,'c-text','P/H - ');
+  else lines.push({text:'P/H - ',cls:'c-text'});
   return lines;
 }
 
@@ -3355,7 +3434,7 @@ function buildChartNoteGB(){
 function buildChartNote(){
   if(chartMode==='gb') return buildChartNoteGB();
   const name=document.getElementById('patientName').value.trim()||'OOO';
-  const acc=document.getElementById('accidentDesc').value.trim();
+  const acc=normMulti(document.getElementById('accidentDesc').value);
   const injStr=document.getElementById('injuryDate').value;
   const injD=pd(injStr);
   const al=[];document.querySelectorAll('.act-chip.active').forEach(el=>{if(el.dataset.val)al.push(el.dataset.val);}); // val 없는 tx2 시간칩 제외
@@ -3374,7 +3453,7 @@ function buildChartNote(){
     // TA 모드에서 GB 전용 내과계 항목 제외
     if(chartMode==='ta'&&item.classList.contains('gb-cc-block'))return;
     const label=h.querySelector('.cc-label').textContent.trim();
-    const detail=item.querySelector('input')?.value.trim()||'';
+    const detail=normMulti(item.querySelector('.cc-detail .cc-symptom')?.value||'');
     ccChecked.push({key:item.dataset.key||'',label,detail});
     const mapped=ccMap[label];
     if(mapped&&!ictParts.includes(mapped))ictParts.push(mapped);
@@ -3398,7 +3477,7 @@ function buildChartNote(){
         lines.push({text:`<한약처방>`,cls:'c-purple'});
         const addIngr=herbState.add.map(a=>a.name+'1').join(' ');
         lines.push({text:`[${rx.name}](1첩) - ${rx.ingr}${addIngr?' '+addIngr:''}`,cls:'c-purple'});
-        const munjinDetails=ccChecked.map(c=>c.detail).filter(Boolean).join(', ');
+        const munjinDetails=ccChecked.map(c=>flattenOneLine(c.detail)).filter(Boolean).join(', ');
         lines.push({text:`문진:${munjinDetails||''}`,cls:'c-text'});
         const mjData=HERB_MJ[rx.name]||{mj:'',jj:''};
         lines.push({text:`망진:${mjData.mj}`,cls:'c-text'});
@@ -3417,7 +3496,7 @@ function buildChartNote(){
     { const v=document.getElementById('bjSelect')?.value; if(v)selBJ.push(v); }
     if(selBJ.length){
       lines.push(BR);
-      const munjinDetails=ccChecked.map(c=>c.detail).filter(Boolean).join(', ');
+      const munjinDetails=ccChecked.map(c=>flattenOneLine(c.detail)).filter(Boolean).join(', ');
       lines.push({text:`문진:${munjinDetails||''}`,cls:'c-text'});
       const bjD=BJ_DATA[selBJ[0]]||{mangjin:'',jeoljin:''};
       lines.push({text:`망진:${bjD.mangjin}`,cls:'c-text'});
@@ -3446,7 +3525,7 @@ function buildChartNote(){
     lines.push({text:'C/C',cls:'c-yellow'});
     ccChecked.forEach((c,i)=>{
       lines.push({text:`#${i+1} ${c.label} 통증`,cls:'c-text'});
-      if(c.detail) lines.push({text:c.detail,cls:'c-text'});
+      if(c.detail) pushMultiLines(lines,c.detail,'c-text');
       getCCExtraLines(c.key).forEach(t=>lines.push({text:t,cls:'c-text'}));
     });
   }
@@ -3454,14 +3533,18 @@ function buildChartNote(){
   // O/S 단락
   lines.push(BR);
   lines.push({text:`O/S ${injFmt} TA 후 발생. (환자 진술에 의거함)`,cls:'c-text'});
-  if(acc||seatSelected) lines.push({text:`[경위] ${seatSelected?seatSelected+'. ':''}${acc||''}`,cls:'c-text'});
+  if(acc||seatSelected){
+    const accPrefix=`[경위] ${seatSelected?seatSelected+'. ':''}`;
+    if(acc) pushMultiLines(lines,acc,'c-text',accPrefix);
+    else lines.push({text:accPrefix,cls:'c-text'});
+  }
 
   // 타병원·P/H·설명 단락
-  const ohTxt=document.getElementById('otherHospital').value.trim()||'x';
-  const phTxt=document.getElementById('phNote').value.trim()||'X';
+  const ohTxt=normMulti(document.getElementById('otherHospital').value)||'x';
+  const phTxt=normMulti(document.getElementById('phNote').value)||'X';
   lines.push(BR);
-  lines.push({text:'타병원진료 : '+ohTxt,cls:'c-text'});
-  lines.push({text:'P/H - '+phTxt,cls:'c-text'});
+  pushMultiLines(lines,ohTxt,'c-text','타병원진료 : ');
+  pushMultiLines(lines,phTxt,'c-text','P/H - ');
   lines.push({text:'#TA로 유발된 증상 치료가 목표임을 설명함',cls:'c-text'});
   lines.push({text:'#증상 미호전 or 악화시 추가 검사 필요성 설명함',cls:'c-text'});
   lines.push({text:'#치료 시작 후 초기 5~7일간 통증 증감할 가능성 설명함',cls:'c-text'});
@@ -3485,6 +3568,7 @@ function toggleDosu(){
   dosuEnabled=!dosuEnabled;
   updateDosuCheckUI();
   render();
+  if(dosuEnabled) autoResizeAll(document.getElementById('dosuCard'));
 }
 function selectDosuDisease(el){
   const v=el.dataset.disease;
@@ -3502,7 +3586,7 @@ function resetDosuState(){
   dosuEnabled=false; dosuDisease=''; dosuSilbi='';
   updateDosuCheckUI();
   document.querySelectorAll('#dosuDiseaseGroup .act-chip, #dosuSilbiGroup .act-chip').forEach(c=>c.classList.remove('active'));
-  ['dosuNote','dosuCourse','dosuTotal'].forEach(id=>{const el=document.getElementById(id);if(el){el.value='';if(typeof imeGuardMap!=='undefined')imeGuardMap.delete(el);}});
+  ['dosuNote','dosuCourse','dosuTotal'].forEach(id=>{const el=document.getElementById(id);if(el){el.value='';if(typeof imeGuardMap!=='undefined')imeGuardMap.delete(el);autoResize(el);}});
 }
 function buildDosuLines(){
   const name=document.getElementById('patientName').value.trim()||'OOO';
@@ -3511,9 +3595,9 @@ function buildDosuLines(){
   const disease=dosuDisease||'미선택';
   const silbi=dosuSilbi==='모름'?'확인해야함':(dosuSilbi||'미선택');
   const taProg=chartMode==='ta'?'O':'X';
-  const note=(document.getElementById('dosuNote')?.value||'').trim();
-  const course=(document.getElementById('dosuCourse')?.value||'').trim()||'상담부탁드립니다.';
-  const total=(document.getElementById('dosuTotal')?.value||'').trim()||'상담부탁드립니다.';
+  const note=normMulti(document.getElementById('dosuNote')?.value||'');
+  const course=normMulti(document.getElementById('dosuCourse')?.value||'')||'상담부탁드립니다.';
+  const total=normMulti(document.getElementById('dosuTotal')?.value||'')||'상담부탁드립니다.';
 
   let xrLine='[X-ray] 미선택';
   if(xrNone){
@@ -3538,10 +3622,10 @@ function buildDosuLines(){
   lines.push({text:`진행상병 : ${disease}`,cls:'c-purple'});
   lines.push({text:`실비보험 : ${silbi}`,cls:'c-text'});
   lines.push({text:`TA진행 : ${taProg}`,cls:'c-text'});
-  if(note) lines.push({text:note,cls:'c-text'});
+  if(note) pushMultiLines(lines,note,'c-text');
   lines.push({text:xrLine,cls:'c-yellow'});
-  lines.push({text:`권장코스 : ${course}`,cls:'c-green'});
-  lines.push({text:`총 진행 : ${total}`,cls:'c-green'});
+  pushMultiLines(lines,course,'c-green','권장코스 : ');
+  pushMultiLines(lines,total,'c-green','총 진행 : ');
   return lines;
 }
 
@@ -3575,9 +3659,9 @@ function render(){
   else document.getElementById('outCountHint').textContent='';
   const lines=buildLines();
   renderDongsunList();
-  document.getElementById('outputText').innerHTML=lines.length?lines.map(l=>`<div class="${l.cls}">${l.text}</div>`).join(''):'<span style="color:var(--text3)">이름과 정보를 입력하면 자동으로 생성됩니다.</span>';
+  document.getElementById('outputText').innerHTML=lines.length?renderLinesHtml(lines):'<span style="color:var(--text3)">이름과 정보를 입력하면 자동으로 생성됩니다.</span>';
   const clines=buildChartNote();
-  document.getElementById('chartText').innerHTML=clines.length?clines.map(l=>`<div class="${l.cls}">${l.text}</div>`).join(''):'<span style="color:var(--text3)">이름과 정보를 입력하면 자동으로 생성됩니다.</span>';
+  document.getElementById('chartText').innerHTML=clines.length?renderLinesHtml(clines):'<span style="color:var(--text3)">이름과 정보를 입력하면 자동으로 생성됩니다.</span>';
 
   // 도수의뢰 표시 및 출력 갱신
   const dosuCardEl=document.getElementById('dosuCard');
@@ -3595,7 +3679,7 @@ function render(){
   if(dosuEnabled){
     const dlines=buildDosuLines();
     const dosuTextEl=document.getElementById('dosuText');
-    if(dosuTextEl) dosuTextEl.innerHTML=dlines.map(l=>`<div class="${l.cls}">${escHtml(l.text)}</div>`).join('');
+    if(dosuTextEl) dosuTextEl.innerHTML=renderLinesHtml(dlines);
   }
 
   const memoEl=document.getElementById('memoText');
@@ -4019,6 +4103,7 @@ function tryRestoreIme(el, forceCheck){
     const pos=st.selPos;
     st.compData=''; st.compValue=''; st.strippedValue=''; st.composing=false;
     el.value=restored;
+    autoResize(el);
     if(document.activeElement===el){
       try{el.setSelectionRange(pos,pos);}catch(_){}
     }
@@ -4153,6 +4238,7 @@ function imgClearInputEl(id){
   if(!el) return;
   el.value='';
   if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(el);
+  autoResize(el);
 }
 function showImgCapHint(msg){
   const el=document.getElementById('imgCapHint');
@@ -4556,18 +4642,25 @@ function copyImgReferral(){
 }
 
 // ── GitHub 릴리즈 버전 확인 ──
-const APP_VERSION='7.9';
+const APP_VERSION='8.0';
 const GITHUB_RELEASES_URL='https://github.com/tardisdoctordalek-wq/tonghap-chart/releases';
 const GITHUB_LATEST_API='https://api.github.com/repos/tardisdoctordalek-wq/tonghap-chart/releases/latest';
-function parseVersionNums(v){
+function parseVersionParts(v){
   const m=String(v||'').trim().replace(/^v/i,'').match(/^\d+(?:\.\d+)*/);
-  return m?m[0].split('.').map(n=>parseInt(n,10)):[];
+  if(!m) return {major:0,frac:0,rest:[]};
+  const segs=m[0].split('.');
+  const major=parseInt(segs[0],10)||0;
+  const frac=segs[1]?parseFloat('0.'+segs[1]):0;
+  const rest=segs.slice(2).map(n=>parseInt(n,10)||0);
+  return {major,frac,rest};
 }
 function compareVersions(a,b){
-  const pa=parseVersionNums(a), pb=parseVersionNums(b);
-  const len=Math.max(pa.length,pb.length);
+  const pa=parseVersionParts(a), pb=parseVersionParts(b);
+  if(pa.major!==pb.major) return pa.major>pb.major?1:-1;
+  if(Math.abs(pa.frac-pb.frac)>1e-9) return pa.frac>pb.frac?1:-1;
+  const len=Math.max(pa.rest.length,pb.rest.length);
   for(let i=0;i<len;i++){
-    const na=pa[i]||0, nb=pb[i]||0;
+    const na=pa.rest[i]||0, nb=pb.rest[i]||0;
     if(na!==nb) return na>nb?1:-1;
   }
   return 0;
@@ -4654,8 +4747,9 @@ async function checkLatestRelease(){
   const box=document.getElementById('tx2TimeBox');
   if(box) box.style.display='none';
 
-  // 4. 최초 render
+  // 4. 최초 render 및 멀티라인 입력칸 높이 동기화
   render();
+  autoResizeAll();
 
   // 5. GitHub 최신 릴리즈 버전 비동기 확인 (차팅 방해 없이 백그라운드 실행)
   checkLatestRelease();

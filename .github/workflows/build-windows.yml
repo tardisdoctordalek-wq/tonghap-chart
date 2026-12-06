@@ -63,8 +63,12 @@ jobs:
           GOARCH: amd64
         run: |
           $parts = @("${{ steps.prep.outputs.APP_VER }}".Split('.'))
-          while ($parts.Count -lt 4) { $parts += '0' }
-          $ver4 = ($parts[0..3]) -join '.'
+          if ($parts.Count -eq 2 -and $parts[1].Length -eq 2) {
+            $ver4 = "$($parts[0]).$([int]$parts[1].Substring(0,1)).$([int]$parts[1].Substring(1,1)).0"
+          } else {
+            while ($parts.Count -lt 4) { $parts += '0' }
+            $ver4 = ($parts[0..3]) -join '.'
+          }
           go run github.com/tc-hib/go-winres@latest make --arch amd64 --file-version "$ver4" --product-version "$ver4"
           go get github.com/jchv/go-webview2@latest
           go mod tidy
