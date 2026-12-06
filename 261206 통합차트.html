@@ -9,7 +9,7 @@
 [261206 업데이트 - v8.0]
 - C/C 증상·온셋, 사고 경위, 타병원 치료(자보·건보), 특이사항, P/H, 도수의뢰(치료 요청·권장코스·총 진행) 입력칸을 엔터 줄바꿈·자동 높이 확장(<textarea class="auto-grow">)으로 개선
   · 평소에는 기존과 같은 1줄 높이 유지, 엔터 입력 또는 긴 줄 자동 줄바꿈 시 1줄씩 자연스럽게 확장되고 지우거나 초기화 시 다시 1줄로 축소
-  · 환자차트·치료플랜·도수의뢰 미리보기와 복사 텍스트의 줄바꿈을 100% 일치시킴 (건보 C/C 앞 공백 들여쓰기 전 줄 적용, '문진:' 요약 줄은 ', ' 한 줄 유지)
+  · 환자차트·치료플랜·도수의뢰 미리보기와 복사 텍스트의 줄바꿈을 100% 일치시킴 (P/H·특이사항·타병원진료·경위 등 라벨 항목은 2줄 이상 입력 시 라벨 다음 줄부터 출력, 건보 C/C 앞 공백 들여쓰기 전 줄 적용, '문진:' 요약 줄은 ', ' 한 줄 유지)
   · 골절 부위 자동 특이사항 연동(syncFxSpecialNote) 시 줄바꿈 입력 내용 유지 및 높이 자동 재계산
   · 숨김 토글(C/C·도수의뢰·모드 전환) 및 한글 IME 복구 시에도 입력칸 높이 자동 동기화
 - 버전 체계 v8.0 개편 및 소수점 단위(소규모 +0.01 / 대규모 +0.1) 자동 버전 비교(compareVersions) 지원
@@ -411,7 +411,7 @@
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 입력 가독성 개선</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">서술형 입력칸(C/C 증상·온셋, 사고 경위, 타병원 치료, 특이사항, P/H, 도수의뢰) 엔터 줄바꿈 및 자동 높이 확장 적용 — 평소 1줄 유지, 엔터 입력·자동 줄바꿈 시 1줄씩 자동 확장</li>
-      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">치료플랜·환자차트·도수의뢰 출력 미리보기와 복사 텍스트 줄바꿈 100% 일치 (환자차트 '문진:' 요약은 ', ' 한 줄 유지, 건보 C/C 앞 공백 들여쓰기 전 줄 적용)</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">치료플랜·환자차트·도수의뢰 출력 미리보기와 복사 텍스트 줄바꿈 100% 일치 — P/H·특이사항·타병원진료·경위 등 라벨 항목은 2줄 이상 입력 시 라벨 다음 줄부터 출력 ('문진:' 요약은 ', ' 한 줄 유지, 건보 C/C 앞 공백 들여쓰기 전 줄 적용)</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">골절 특이사항 자동 기입 시 줄바꿈 내용 유지 및 입력칸 높이 자동 동기화</li>
     </ul>
     <div style="height:10px;"></div>
@@ -1630,7 +1630,17 @@ function flattenOneLine(s){
 function pushMultiLines(lines,text,cls,prefix='',contPrefix=''){
   const clean=normMulti(text);
   if(!clean) return;
-  clean.split('\n').forEach((ln,i)=>{
+  const parts=clean.split('\n');
+  const label=prefix.trimEnd();
+  if(parts.length>1&&label){
+    lines.push({text:label,cls});
+    parts.forEach(ln=>{
+      const lineText=contPrefix+ln;
+      lines.push({text:lineText,cls,keepBlank:!lineText});
+    });
+    return;
+  }
+  parts.forEach((ln,i)=>{
     const lineText=(i===0?prefix:contPrefix)+ln;
     lines.push({text:lineText,cls,keepBlank:!lineText});
   });
