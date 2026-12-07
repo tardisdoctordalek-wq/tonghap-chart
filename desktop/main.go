@@ -150,6 +150,8 @@ func main() {
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	})
 
+	mux.HandleFunc("/api/cc-presets", handleCCPresetsAPI)
+
 	srv := &http.Server{Handler: mux}
 	go func() {
 		_ = srv.Serve(ln)
