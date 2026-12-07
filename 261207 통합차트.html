@@ -3,8 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>261206 통합차트</title>
+<title>261207 통합차트</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23769E7E'/%3E%3Cstop offset='100%25' stop-color='%23517659'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M13 17h19v10.5H22.2v9H32V47H13V17zm28.5 0H51v10.5h-9.5V17zm0 19.5H51V47h-9.5V36.5z'/%3E%3C/svg%3E">
+<!--
+[261207 업데이트 - v8.1]
+- C/C 부위별 증상 텍스트 서식 저장·불러오기·관리 기능 추가 (자보·건보 모드별 서식 목록 분리)
+  · 각 C/C 부위를 열면 증상 입력칸 상단에 부위별 서식 칩 바 표시 (클릭 시 증상 텍스트 즉시 적용, Shift+클릭 시 줄바꿈 이어붙이기)
+  · '+ 서식 저장'으로 현재 입력된 증상 텍스트를 원하는 서식명(미입력 시 앞글자 자동 지정)으로 즉시 등록
+  · '⚙ 관리' 토글 모드에서 서식 이름·문구 수정(✎), 순서 이동(◀ ▶), 삭제(✕) 지원 (평소에는 삭제 버튼을 숨겨 진료 중 오클릭 방지)
+  · 차트 '↺ 초기화' 및 모드 전환 시에도 저장된 서식 목록 영구 보호
+- 서식 데이터 파일 영구 보존 지원 (브라우저 캐시·기록 삭제 및 새 버전 파일 교체 대비)
+  · Windows 데스크톱 앱(.exe): PC 전용 폴더(%LOCALAPPDATA%\TonghapChart\cc-presets.json)에 실제 JSON 파일로 원자적 자동 저장·복구(.bak 백업 포함)
+  · 브라우저(.html) 겸용: C/C 카드 상단 '💾 백업' / '📂 복원' 버튼으로 서식 전체를 .json 파일로 내 PC에 저장하거나 다른 PC로 이동·복원(기존 서식과 합치기 / 덮어쓰기 선택) 가능
+- 새 버전 업데이트 배너 클릭 시 .exe·HTML 모두 파일을 바로 다운로드하지 않고 GitHub 릴리즈 페이지로 안내하도록 통일
+-->
 <!--
 [261206 업데이트 - v8.0]
 - C/C 증상·온셋, 사고 경위, 타병원 치료(자보·건보), 특이사항, P/H, 도수의뢰(치료 요청·권장코스·총 진행) 입력칸을 엔터 줄바꿈·자동 높이 확장(<textarea class="auto-grow">)으로 개선
@@ -233,6 +245,42 @@
   .cc-label-input{flex:1;background:var(--bg);border:1px solid var(--accent);border-radius:4px;padding:2px 6px;color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:13px;font-weight:600;outline:none;}
   .cc-onset{border-color:var(--purple)!important;background:rgba(124,58,237,.06)!important;}
   .cc-onset::placeholder{color:var(--purple)!important;opacity:.5;}
+  /* C/C 부위별 서식 저장 */
+  .cc-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+  .cc-card-head .card-title{margin-bottom:0;}
+  .cc-file-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .cc-file-badge{display:none;align-items:center;gap:4px;font-size:10px;color:var(--green);background:rgba(22,163,74,.1);border:1px solid rgba(22,163,74,.28);border-radius:999px;padding:2px 8px;font-weight:600;user-select:none;}
+  .cc-file-btn{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 9px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;user-select:none;}
+  .cc-file-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .cc-card-toast{display:none;margin:-6px 0 12px;padding:7px 11px;border-radius:8px;font-size:11px;font-weight:500;background:rgba(79,142,247,.12);border:1px solid rgba(79,142,247,.32);color:var(--accent);line-height:1.45;}
+  .cc-card-toast.show{display:block;}
+  .cc-card-toast.err{background:rgba(220,38,38,.1);border-color:rgba(220,38,38,.32);color:var(--red);}
+  .cc-preset-wrap{margin-bottom:6px;}
+  .cc-preset-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;}
+  .cc-preset-tag{font-size:10px;font-weight:700;color:var(--text3);font-family:'IBM Plex Mono',monospace;margin-right:2px;user-select:none;}
+  .cc-preset-chip{display:inline-flex;align-items:center;gap:3px;background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:500;color:var(--text2);cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;user-select:none;max-width:100%;}
+  .cc-preset-chip:hover{border-color:var(--accent);color:var(--accent);}
+  .cc-preset-chip.matched{background:rgba(79,142,247,.14);border-color:var(--accent);color:var(--accent);font-weight:600;}
+  .cc-preset-chip-mgr{display:inline-flex;align-items:center;gap:2px;background:var(--surface2);border:1px dashed var(--accent);border-radius:999px;padding:2px 6px;font-size:11px;color:var(--text);}
+  .cc-preset-mgr-lbl{padding:1px 4px;font-weight:600;color:var(--text);cursor:pointer;}
+  .cc-preset-mgr-lbl:hover{color:var(--accent);}
+  .cc-preset-ico{background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:1px 4px;border-radius:4px;line-height:1.2;font-family:inherit;transition:all .12s;}
+  .cc-preset-ico:hover{background:var(--bg);color:var(--accent);}
+  .cc-preset-ico.del:hover{background:rgba(220,38,38,.12);color:var(--red);}
+  .cc-preset-add-btn{background:transparent;border:1px dashed var(--border);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;color:var(--text3);cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;user-select:none;}
+  .cc-preset-add-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(79,142,247,.06);}
+  .cc-preset-mgr-btn{background:transparent;border:1px solid transparent;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:600;color:var(--text3);cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;user-select:none;}
+  .cc-preset-mgr-btn:hover{border-color:var(--border);color:var(--text2);background:var(--surface2);}
+  .cc-preset-mgr-btn.on{background:rgba(79,142,247,.14);border-color:var(--accent);color:var(--accent);}
+  .cc-preset-hint{font-size:11px;color:var(--yellow);margin-top:5px;line-height:1.4;}
+  .cc-preset-form{margin-top:6px;padding:9px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);display:flex;flex-direction:column;gap:6px;}
+  .cc-preset-form-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .cc-detail .cc-preset-form input.cc-preset-name-inp{flex:1;min-width:140px;width:auto;padding:6px 10px;font-size:12px;border-radius:6px;background:var(--bg);}
+  .cc-detail .cc-preset-form textarea.cc-preset-text-inp{width:100%;padding:6px 10px;font-size:12px;border-radius:6px;background:var(--bg);min-height:0;}
+  .cc-preset-save-btn{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;white-space:nowrap;}
+  .cc-preset-save-btn:hover{opacity:.88;}
+  .cc-preset-cancel-btn{background:var(--bg);color:var(--text2);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Noto Sans KR',sans-serif;white-space:nowrap;}
+  .cc-preset-cancel-btn:hover{border-color:var(--text3);}
   /* 모드 스위처 탭 */
   .mode-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:18px;width:100%;max-width:740px;}
   .mode-tab{flex:1;max-width:160px;padding:10px 0;border-radius:10px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text3);font-size:14px;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .18s;text-align:center;}
@@ -386,7 +434,7 @@
 <div class="header">
   <div class="sub">Oriental Medicine Chart</div>
   <h1>차트 작성기</h1>
-  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.06 v8.0</div>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.07 v8.1</div>
   <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
     <button onclick="document.getElementById('changelogOverlay').classList.add('open')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📋 수정내역</button>
     <button id="themeToggleBtn" onclick="toggleTheme()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🌙 다크 모드</button>
@@ -407,7 +455,16 @@
     <div class="popup-title" style="margin-bottom:2px;">📋 수정내역</div>
     <div class="popup-sub" style="margin-bottom:16px;">통합 차트 작성기 업데이트 기록</div>
 
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.06 v8.0 (최신)</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.07 v8.1 (최신)</div>
+    <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가 · 개선</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">C/C 부위별 증상 텍스트 서식 저장·불러오기 추가 — 각 부위 상단에서 상용구 칩 클릭으로 즉시 적용(Shift+클릭 시 줄바꿈 추가), 자보·건보 모드별 서식 목록 분리 및 '⚙ 관리'(이름·문구 수정, 순서 이동, 삭제) 지원</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">서식 데이터 파일 영구 보존 — 데스크톱 앱(.exe)은 PC 전용 폴더(cc-presets.json)에 실제 파일로 자동 저장되어 브라우저 기록 삭제나 새 버전 교체 후에도 유지되며, C/C 상단 '💾 백업 / 📂 복원'으로 .json 파일 내보내기·가져오기도 지원</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">새 버전 업데이트 알림 배너 클릭 시 .exe·HTML 모두 파일을 바로 다운로드하지 않고 GitHub 릴리즈 페이지로 안내하도록 변경</li>
+    </ul>
+    <div style="height:10px;"></div>
+
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.06 v8.0</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 입력 가독성 개선</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">서술형 입력칸(C/C 증상·온셋, 사고 경위, 타병원 치료, 특이사항, P/H, 도수의뢰) 엔터 줄바꿈 및 자동 높이 확장 적용 — 평소 1줄 유지, 엔터 입력·자동 줄바꿈 시 1줄씩 자동 확장</li>
@@ -697,9 +754,31 @@
   </div>
 </div>
 
+<!-- C/C 서식 파일 복원 모달 -->
+<div class="overlay" id="ccPresetImportOverlay" onclick="if(event.target===this)closeCCPresetImportModal()">
+  <div class="popup" style="width:min(92vw,360px);padding:24px 22px;">
+    <div class="popup-title">📂 C/C 서식 파일 복원</div>
+    <div class="popup-sub" id="ccPresetImportSummary" style="margin-bottom:16px;line-height:1.55;">선택한 파일의 서식을 불러옵니다.</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button type="button" class="pop-confirm" style="width:100%;flex:none;" onclick="confirmCCPresetImport('merge')">기존 서식에 합치기 (중복 제외)</button>
+      <button type="button" class="pop-cancel" style="width:100%;flex:none;border-color:var(--accent);color:var(--accent);" onclick="confirmCCPresetImport('replace')">파일 내용으로 전체 교체</button>
+      <button type="button" class="pop-cancel" style="width:100%;flex:none;" onclick="closeCCPresetImportModal()">취소</button>
+    </div>
+  </div>
+</div>
+
 <!-- C/C -->
 <div class="card">
-  <div class="card-title">C / C &nbsp;<span style="color:var(--text3);font-size:9px;font-family:'IBM Plex Mono',monospace;">주소증</span></div>
+  <div class="cc-card-head">
+    <div class="card-title">C / C &nbsp;<span style="color:var(--text3);font-size:9px;font-family:'IBM Plex Mono',monospace;">주소증</span></div>
+    <div class="cc-file-tools">
+      <span class="cc-file-badge" id="ccFileAutoBadge" title="PC 전용 데이터 폴더(cc-presets.json)에 서식이 자동 파일 보존됩니다.">📁 파일 자동보존</span>
+      <button type="button" class="cc-file-btn" onclick="exportCCPresetsFile()" title="저장된 자보·건보 C/C 서식을 내 컴퓨터에 .json 파일로 백업합니다.">💾 백업</button>
+      <button type="button" class="cc-file-btn" onclick="triggerImportCCPresets()" title="백업해둔 .json 서식 파일을 불러옵니다.">📂 복원</button>
+      <input type="file" id="ccPresetFileInput" accept=".json,application/json" style="display:none;" onchange="handleCCPresetFileSelect(event)">
+    </div>
+  </div>
+  <div class="cc-card-toast" id="ccPresetCardToast" role="status" aria-live="polite"></div>
   <div id="ccList">
     <!-- 근골격계 구분 (GB에서만 표시) -->
     <div class="gb-cc-block" style="margin:0 0 10px;font-size:10px;font-weight:700;color:var(--accent);font-family:'IBM Plex Mono',monospace;letter-spacing:.1em;">근골격계</div>
@@ -2143,6 +2222,7 @@ function setChartMode(mode){
   // 영상촬영에서 직전 자보/건보 탭으로 복귀 시 작성 중이던 차트 유지
   if(prevMode==='img'&&mode===lastChartMode){
     updateModeBadge();
+    if(typeof renderAllCCPresetBars==='function') renderAllCCPresetBars();
     render();
     autoResizeAll();
     return;
@@ -2218,6 +2298,8 @@ function setChartMode(mode){
     document.querySelector('.act-chip[data-val="침"]')?.classList.add('active');
     document.querySelector('.act-chip[data-val="부항"]')?.classList.add('active');
   }
+  if(typeof resetCCPresetUiState==='function') resetCCPresetUiState();
+  if(typeof renderAllCCPresetBars==='function') renderAllCCPresetBars();
   updateModeBadge();
   render();
   autoResizeAll();
@@ -2238,6 +2320,8 @@ function resetChartForm(){
   setDate('injuryDateGB','');
   setDate('firstVisitDate',today);
   setDate('firstVisitDateGB',today);
+  // C/C 임시 서식 편집폼만 닫기 (저장된 서식 데이터는 절대 삭제하지 않음)
+  if(typeof resetCCPresetUiState==='function') resetCCPresetUiState();
   // C/C 선택·입력·라벨수정·NRS/ROM/PE 초기화
   Object.keys(ccExtra).forEach(k=>delete ccExtra[k]);
   document.querySelectorAll('#ccList .cc-item').forEach(item=>{
@@ -2247,7 +2331,7 @@ function resetChartForm(){
     if(lblInput) lblInput.remove();
     const lbl=item.querySelector('.cc-label');
     if(lbl){lbl.textContent=item.dataset.key||'';lbl.style.display='';}
-    item.querySelectorAll('.cc-detail input,.cc-detail textarea').forEach(inp=>{
+    item.querySelectorAll('.cc-detail .cc-symptom,.cc-detail .cc-onset').forEach(inp=>{
       inp.value='';
       if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(inp);
       autoResize(inp);
@@ -2693,8 +2777,580 @@ function ptCF(){if(ptPK&&ptPS){const s=ptPS,k=ptPK,el=ptPEl,mx=(s==='out')?(ictO
 // ── C/C ──
 function toggleCC(header, key){
   header.classList.toggle('active');
-  if(header.classList.contains('active')) autoResizeAll(header.closest('.cc-item'));
+  if(header.classList.contains('active')){
+    const item=header.closest('.cc-item');
+    if(item) renderCCPresetBar(item);
+    autoResizeAll(item);
+  }
   render();
+}
+
+// ── C/C 부위별 증상 텍스트 서식 저장 · 파일 영구 보존 ──
+const CC_PRESET_STORAGE_KEY='tonghap_cc_presets_v1';
+let ccPresetStore={version:1,updatedAt:'',presets:{ta:{},gb:{}}};
+let pendingCCPresetImport=null;
+let ccCardToastTimer=null;
+const ccPresetUiState={manageParts:{},form:null,hintPart:null,hintMsg:'',hintTimer:null};
+
+function getActiveCCPresetMode(){
+  return chartMode==='gb'?'gb':'ta';
+}
+function makeCCPresetId(){
+  return 'ccp_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);
+}
+function makeDefaultCCPresetName(text){
+  const firstLine=String(text||'').split('\n').map(s=>s.trim()).find(Boolean)||'서식';
+  return firstLine.length>12?firstLine.slice(0,12)+'…':firstLine;
+}
+function isValidCCPresetPayload(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)) return false;
+  if(raw.presets&&typeof raw.presets==='object'&&!Array.isArray(raw.presets)) return true;
+  if((raw.ta&&typeof raw.ta==='object')||(raw.gb&&typeof raw.gb==='object')) return true;
+  return false;
+}
+function normalizeCCPresetStore(raw){
+  const out={version:1,updatedAt:(raw&&typeof raw.updatedAt==='string')?raw.updatedAt:'',presets:{ta:{},gb:{}}};
+  if(!isValidCCPresetPayload(raw)) return out;
+  const src=(raw.presets&&typeof raw.presets==='object')?raw.presets:raw;
+  ['ta','gb'].forEach(m=>{
+    const mObj=src[m];
+    if(!mObj||typeof mObj!=='object'||Array.isArray(mObj)) return;
+    Object.keys(mObj).forEach(partKey=>{
+      const arr=mObj[partKey];
+      if(!Array.isArray(arr)) return;
+      const cleaned=[];
+      arr.forEach(entry=>{
+        if(!entry||typeof entry!=='object') return;
+        const text=String(entry.text??'').replace(/\r\n?/g,'\n').trim();
+        if(!text) return;
+        const name=String(entry.name??'').trim()||makeDefaultCCPresetName(text);
+        const id=String(entry.id??'').trim()||makeCCPresetId();
+        cleaned.push({id,name,text});
+      });
+      if(cleaned.length) out.presets[m][partKey]=cleaned;
+    });
+  });
+  return out;
+}
+function countCCPresets(store){
+  const s=store&&store.presets?store.presets:{ta:{},gb:{}};
+  const cnt=m=>Object.values(s[m]||{}).reduce((acc,arr)=>acc+(Array.isArray(arr)?arr.length:0),0);
+  const ta=cnt('ta'), gb=cnt('gb');
+  return {ta,gb,total:ta+gb};
+}
+function getCCPresetList(mode, partKey){
+  if(!ccPresetStore.presets[mode]) ccPresetStore.presets[mode]={};
+  if(!Array.isArray(ccPresetStore.presets[mode][partKey])) ccPresetStore.presets[mode][partKey]=[];
+  return ccPresetStore.presets[mode][partKey];
+}
+function showCCCardToast(msg, isErr){
+  const el=document.getElementById('ccPresetCardToast');
+  if(!el) return;
+  el.textContent=msg;
+  el.classList.toggle('err',!!isErr);
+  el.classList.add('show');
+  clearTimeout(ccCardToastTimer);
+  ccCardToastTimer=setTimeout(()=>el.classList.remove('show'),3400);
+}
+function saveCCPresetsToDesktopFile(storeObj){
+  if(!isDesktopApp()) return;
+  fetch('/api/cc-presets',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({data:storeObj})
+  }).then(res=>{
+    if(!res.ok) throw new Error('status '+res.status);
+    return res.json();
+  }).then(info=>{
+    const badge=document.getElementById('ccFileAutoBadge');
+    if(badge&&info&&info.path) badge.title='자동 파일 보존 경로: '+info.path;
+  }).catch(()=>{
+    showCCCardToast('PC 로컬 파일(cc-presets.json) 자동 저장에 실패했습니다. 상단 💾 백업 버튼으로 파일을 저장해 주세요.',true);
+  });
+}
+function persistCCPresets(){
+  ccPresetStore.updatedAt=new Date().toISOString();
+  try{localStorage.setItem(CC_PRESET_STORAGE_KEY,JSON.stringify(ccPresetStore));}catch(_){}
+  saveCCPresetsToDesktopFile(ccPresetStore);
+}
+function resetCCPresetUiState(){
+  ccPresetUiState.manageParts={};
+  ccPresetUiState.form=null;
+  ccPresetUiState.hintPart=null;
+  ccPresetUiState.hintMsg='';
+  clearTimeout(ccPresetUiState.hintTimer);
+}
+function syncCCPresetMatchedChips(item){
+  if(!item) return;
+  const partKey=item.dataset.key||'';
+  const mode=getActiveCCPresetMode();
+  const list=(ccPresetStore.presets[mode]&&ccPresetStore.presets[mode][partKey])||[];
+  const curVal=(item.querySelector('.cc-symptom')?.value||'').replace(/\r\n?/g,'\n').trim();
+  item.querySelectorAll('.cc-preset-chip[data-pid]').forEach(chip=>{
+    const found=list.find(p=>p.id===chip.dataset.pid);
+    chip.classList.toggle('matched',!!(found&&curVal&&found.text===curVal));
+  });
+}
+function renderAllCCPresetBars(){
+  document.querySelectorAll('#ccList .cc-item').forEach(item=>renderCCPresetBar(item));
+}
+function renderCCPresetBar(item){
+  if(!item) return;
+  const wrap=item.querySelector('.cc-preset-wrap');
+  if(!wrap) return;
+  const partKey=item.dataset.key||'';
+  const mode=getActiveCCPresetMode();
+  const list=(ccPresetStore.presets[mode]&&ccPresetStore.presets[mode][partKey])||[];
+  const isManaging=!!(ccPresetUiState.manageParts[partKey]&&list.length>0);
+  if(!list.length) ccPresetUiState.manageParts[partKey]=false;
+  const curVal=(item.querySelector('.cc-symptom')?.value||'').replace(/\r\n?/g,'\n').trim();
+
+  wrap.innerHTML='';
+  const bar=document.createElement('div');
+  bar.className='cc-preset-bar';
+
+  if(list.length){
+    const tag=document.createElement('span');
+    tag.className='cc-preset-tag';
+    tag.textContent=mode==='gb'?'건보서식':'자보서식';
+    bar.appendChild(tag);
+  }
+
+  list.forEach((p,idx)=>{
+    if(isManaging){
+      const chipWrap=document.createElement('span');
+      chipWrap.className='cc-preset-chip-mgr';
+      if(idx>0){
+        const leftBtn=document.createElement('button');
+        leftBtn.type='button';
+        leftBtn.className='cc-preset-ico';
+        leftBtn.textContent='◀';
+        leftBtn.title='앞으로 이동';
+        leftBtn.onclick=()=>moveCCPreset(partKey,p.id,-1);
+        chipWrap.appendChild(leftBtn);
+      }
+      const lbl=document.createElement('span');
+      lbl.className='cc-preset-mgr-lbl';
+      lbl.textContent=p.name;
+      lbl.title='클릭하여 이름·문구 수정\n'+p.text;
+      lbl.onclick=()=>openCCPresetEdit(partKey,p.id);
+      chipWrap.appendChild(lbl);
+
+      const editBtn=document.createElement('button');
+      editBtn.type='button';
+      editBtn.className='cc-preset-ico';
+      editBtn.textContent='✎';
+      editBtn.title='서식 이름·문구 수정';
+      editBtn.onclick=()=>openCCPresetEdit(partKey,p.id);
+      chipWrap.appendChild(editBtn);
+
+      if(idx<list.length-1){
+        const rightBtn=document.createElement('button');
+        rightBtn.type='button';
+        rightBtn.className='cc-preset-ico';
+        rightBtn.textContent='▶';
+        rightBtn.title='뒤로 이동';
+        rightBtn.onclick=()=>moveCCPreset(partKey,p.id,1);
+        chipWrap.appendChild(rightBtn);
+      }
+      const delBtn=document.createElement('button');
+      delBtn.type='button';
+      delBtn.className='cc-preset-ico del';
+      delBtn.textContent='✕';
+      delBtn.title='이 서식 삭제';
+      delBtn.onclick=()=>deleteCCPreset(partKey,p.id);
+      chipWrap.appendChild(delBtn);
+
+      bar.appendChild(chipWrap);
+    } else {
+      const chip=document.createElement('button');
+      chip.type='button';
+      chip.className='cc-preset-chip'+(curVal&&p.text===curVal?' matched':'');
+      chip.dataset.pid=p.id;
+      chip.textContent=p.name;
+      chip.title=p.text+'\n(클릭: 적용 · Shift+클릭: 줄바꿈 이어붙이기)';
+      chip.onclick=ev=>applyCCPreset(partKey,p.id,!!ev.shiftKey);
+      bar.appendChild(chip);
+    }
+  });
+
+  const addBtn=document.createElement('button');
+  addBtn.type='button';
+  addBtn.className='cc-preset-add-btn';
+  addBtn.textContent='+ 서식 저장';
+  addBtn.title='아래 증상 칸에 입력한 텍스트를 이 부위의 서식으로 저장합니다.';
+  addBtn.onclick=()=>openCCPresetSave(partKey);
+  bar.appendChild(addBtn);
+
+  if(list.length){
+    const mgrBtn=document.createElement('button');
+    mgrBtn.type='button';
+    mgrBtn.className='cc-preset-mgr-btn'+(isManaging?' on':'');
+    mgrBtn.textContent=isManaging?'✓ 완료':'⚙ 관리';
+    mgrBtn.title=isManaging?'서식 관리 종료':'서식 이름·문구 수정, 순서 변경, 삭제';
+    mgrBtn.onclick=()=>toggleCCPresetManage(partKey);
+    bar.appendChild(mgrBtn);
+  }
+
+  wrap.appendChild(bar);
+
+  if(ccPresetUiState.hintPart===partKey&&ccPresetUiState.hintMsg){
+    const hint=document.createElement('div');
+    hint.className='cc-preset-hint';
+    hint.textContent=ccPresetUiState.hintMsg;
+    wrap.appendChild(hint);
+  }
+
+  const formState=ccPresetUiState.form;
+  if(formState&&formState.key===partKey){
+    const formBox=document.createElement('div');
+    formBox.className='cc-preset-form';
+
+    const row1=document.createElement('div');
+    row1.className='cc-preset-form-row';
+
+    const nameInp=document.createElement('input');
+    nameInp.type='text';
+    nameInp.className='cc-preset-name-inp';
+    nameInp.maxLength=32;
+    nameInp.placeholder='서식 이름 (비우면 증상 앞글자 자동)';
+    nameInp.value=formState.name||'';
+    nameInp.addEventListener('keydown',ev=>{
+      if(ev.isComposing||ev.keyCode===229) return;
+      if(ev.key==='Enter'){ev.preventDefault();confirmCCPresetSave(partKey);}
+      else if(ev.key==='Escape'){ev.preventDefault();closeCCPresetForm(partKey);}
+    });
+    row1.appendChild(nameInp);
+
+    const saveBtn=document.createElement('button');
+    saveBtn.type='button';
+    saveBtn.className='cc-preset-save-btn';
+    saveBtn.textContent=formState.editId?'수정 저장':'저장';
+    saveBtn.onclick=()=>confirmCCPresetSave(partKey);
+    row1.appendChild(saveBtn);
+
+    const cancelBtn=document.createElement('button');
+    cancelBtn.type='button';
+    cancelBtn.className='cc-preset-cancel-btn';
+    cancelBtn.textContent='취소';
+    cancelBtn.onclick=()=>closeCCPresetForm(partKey);
+    row1.appendChild(cancelBtn);
+
+    formBox.appendChild(row1);
+
+    if(formState.editId){
+      const textInp=document.createElement('textarea');
+      textInp.className='auto-grow cc-preset-text-inp';
+      textInp.rows=1;
+      textInp.placeholder='저장할 증상 텍스트';
+      textInp.value=formState.text||'';
+      textInp.addEventListener('input',()=>autoResize(textInp));
+      textInp.addEventListener('keydown',ev=>{
+        if(ev.isComposing||ev.keyCode===229) return;
+        if(ev.key==='Escape'){ev.preventDefault();closeCCPresetForm(partKey);}
+      });
+      formBox.appendChild(textInp);
+    }
+
+    wrap.appendChild(formBox);
+    setTimeout(()=>{
+      const textArea=formBox.querySelector('.cc-preset-text-inp');
+      if(textArea) autoResize(textArea);
+      nameInp.focus();
+      nameInp.select();
+    },0);
+  }
+}
+
+function applyCCPreset(partKey, presetId, appendMode){
+  flushAllImeGuards();
+  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  if(!item) return;
+  const symptomEl=item.querySelector('.cc-symptom');
+  if(!symptomEl) return;
+  const mode=getActiveCCPresetMode();
+  const list=getCCPresetList(mode,partKey);
+  const found=list.find(p=>p.id===presetId);
+  if(!found) return;
+  const cur=symptomEl.value.replace(/\r\n?/g,'\n').trim();
+  symptomEl.value=(appendMode&&cur)?(cur+'\n'+found.text):found.text;
+  if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(symptomEl);
+  autoResize(symptomEl);
+  syncCCPresetMatchedChips(item);
+  render();
+}
+function showCCPartHint(partKey, msg){
+  ccPresetUiState.hintPart=partKey;
+  ccPresetUiState.hintMsg=msg;
+  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  if(item) renderCCPresetBar(item);
+  clearTimeout(ccPresetUiState.hintTimer);
+  ccPresetUiState.hintTimer=setTimeout(()=>{
+    if(ccPresetUiState.hintPart===partKey){
+      ccPresetUiState.hintPart=null;
+      ccPresetUiState.hintMsg='';
+      const target=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+      if(target) renderCCPresetBar(target);
+    }
+  },2500);
+}
+function openCCPresetSave(partKey){
+  flushAllImeGuards();
+  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  if(!item) return;
+  const symptomEl=item.querySelector('.cc-symptom');
+  const text=(symptomEl?.value||'').replace(/\r\n?/g,'\n').trim();
+  if(!text){
+    showCCPartHint(partKey,'먼저 아래 증상 칸에 저장할 문구를 입력해 주세요.');
+    if(symptomEl) symptomEl.focus();
+    return;
+  }
+  ccPresetUiState.hintPart=null;
+  ccPresetUiState.hintMsg='';
+  ccPresetUiState.form={key:partKey,editId:null,name:makeDefaultCCPresetName(text),text};
+  renderCCPresetBar(item);
+}
+function openCCPresetEdit(partKey, presetId){
+  flushAllImeGuards();
+  const mode=getActiveCCPresetMode();
+  const found=getCCPresetList(mode,partKey).find(p=>p.id===presetId);
+  if(!found) return;
+  ccPresetUiState.form={key:partKey,editId:found.id,name:found.name,text:found.text};
+  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  if(item) renderCCPresetBar(item);
+}
+function closeCCPresetForm(partKey){
+  if(ccPresetUiState.form&&(!partKey||ccPresetUiState.form.key===partKey)){
+    ccPresetUiState.form=null;
+  }
+  if(partKey){
+    const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+    if(item) renderCCPresetBar(item);
+  }
+}
+function confirmCCPresetSave(partKey){
+  flushAllImeGuards();
+  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  if(!item||!ccPresetUiState.form||ccPresetUiState.form.key!==partKey) return;
+  const formState=ccPresetUiState.form;
+  const nameInp=item.querySelector('.cc-preset-name-inp');
+  const textInp=item.querySelector('.cc-preset-text-inp');
+  const symptomEl=item.querySelector('.cc-symptom');
+
+  let finalText='';
+  if(formState.editId){
+    finalText=(textInp?.value||'').replace(/\r\n?/g,'\n').trim();
+    if(!finalText){
+      if(textInp) textInp.focus();
+      return;
+    }
+  } else {
+    finalText=((symptomEl?.value||'').replace(/\r\n?/g,'\n').trim())||formState.text;
+    if(!finalText) return;
+  }
+  const finalName=(nameInp?.value||'').trim()||makeDefaultCCPresetName(finalText);
+  const mode=getActiveCCPresetMode();
+  const list=getCCPresetList(mode,partKey);
+
+  if(formState.editId){
+    const target=list.find(p=>p.id===formState.editId);
+    if(target){target.name=finalName;target.text=finalText;}
+  } else {
+    const dup=list.find(p=>p.name===finalName);
+    if(dup){dup.text=finalText;}
+    else {list.push({id:makeCCPresetId(),name:finalName,text:finalText});}
+  }
+
+  ccPresetUiState.form=null;
+  persistCCPresets();
+  renderCCPresetBar(item);
+}
+function toggleCCPresetManage(partKey){
+  flushAllImeGuards();
+  const next=!ccPresetUiState.manageParts[partKey];
+  ccPresetUiState.manageParts[partKey]=next;
+  if(!next&&ccPresetUiState.form&&ccPresetUiState.form.key===partKey){
+    ccPresetUiState.form=null;
+  }
+  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  if(item) renderCCPresetBar(item);
+}
+function moveCCPreset(partKey, presetId, delta){
+  const mode=getActiveCCPresetMode();
+  const list=getCCPresetList(mode,partKey);
+  const idx=list.findIndex(p=>p.id===presetId);
+  const nextIdx=idx+delta;
+  if(idx<0||nextIdx<0||nextIdx>=list.length) return;
+  const tmp=list[idx];
+  list[idx]=list[nextIdx];
+  list[nextIdx]=tmp;
+  persistCCPresets();
+  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  if(item) renderCCPresetBar(item);
+}
+function deleteCCPreset(partKey, presetId){
+  const mode=getActiveCCPresetMode();
+  const list=getCCPresetList(mode,partKey);
+  const idx=list.findIndex(p=>p.id===presetId);
+  if(idx<0) return;
+  list.splice(idx,1);
+  if(!list.length){
+    delete ccPresetStore.presets[mode][partKey];
+    ccPresetUiState.manageParts[partKey]=false;
+  }
+  if(ccPresetUiState.form&&ccPresetUiState.form.editId===presetId){
+    ccPresetUiState.form=null;
+  }
+  persistCCPresets();
+  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  if(item) renderCCPresetBar(item);
+}
+async function exportCCPresetsFile(){
+  flushAllImeGuards();
+  const counts=countCCPresets(ccPresetStore);
+  if(counts.total===0){
+    showCCCardToast('저장된 C/C 서식이 아직 없습니다. 부위별 "+ 서식 저장"으로 서식을 먼저 추가해 주세요.',true);
+    return;
+  }
+  const now=new Date();
+  const yy=String(now.getFullYear()).slice(-2);
+  const mm=String(now.getMonth()+1).padStart(2,'0');
+  const dd=String(now.getDate()).padStart(2,'0');
+  const fileName=`통합차트_CC서식_${yy}${mm}${dd}.json`;
+  const payload=JSON.stringify({
+    version:1,
+    updatedAt:new Date().toISOString(),
+    presets:ccPresetStore.presets
+  },null,2)+'\n';
+
+  if(typeof window.showSaveFilePicker==='function'){
+    try{
+      const handle=await window.showSaveFilePicker({
+        suggestedName:fileName,
+        types:[{description:'통합차트 C/C 서식 파일 (.json)',accept:{'application/json':['.json']}}]
+      });
+      const writable=await handle.createWritable();
+      await writable.write(payload);
+      await writable.close();
+      showCCCardToast(`서식 파일이 저장되었습니다 (자동차보험 ${counts.ta}개 · 건강보험 ${counts.gb}개).`);
+      return;
+    }catch(err){
+      if(err&&err.name==='AbortError') return;
+    }
+  }
+  const blob=new Blob([payload],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+  showCCCardToast(`서식 백업 파일(${fileName})을 내려받았습니다 (자보 ${counts.ta}개 · 건보 ${counts.gb}개).`);
+}
+function triggerImportCCPresets(){
+  const inp=document.getElementById('ccPresetFileInput');
+  if(!inp) return;
+  inp.value='';
+  inp.click();
+}
+async function handleCCPresetFileSelect(ev){
+  const file=ev.target?.files?.[0];
+  if(!file) return;
+  try{
+    const rawText=await file.text();
+    const parsed=JSON.parse(rawText);
+    if(!isValidCCPresetPayload(parsed)){
+      showCCCardToast('올바른 통합차트 C/C 서식(.json) 파일이 아닙니다.',true);
+      return;
+    }
+    const normalized=normalizeCCPresetStore(parsed);
+    const counts=countCCPresets(normalized);
+    if(counts.total===0){
+      showCCCardToast('선택한 파일 안에 저장된 C/C 서식이 없습니다.',true);
+      return;
+    }
+    pendingCCPresetImport=normalized;
+    const sumEl=document.getElementById('ccPresetImportSummary');
+    if(sumEl){
+      sumEl.textContent=`파일에서 자동차보험 ${counts.ta}개 · 건강보험 ${counts.gb}개 서식을 확인했습니다. 기존 서식에 합칠까요, 아니면 교체할까요?`;
+    }
+    document.getElementById('ccPresetImportOverlay')?.classList.add('open');
+  }catch(_){
+    showCCCardToast('서식 파일을 읽는 중 오류가 발생했습니다. JSON 파일 형식을 확인해 주세요.',true);
+  }finally{
+    ev.target.value='';
+  }
+}
+function closeCCPresetImportModal(){
+  pendingCCPresetImport=null;
+  document.getElementById('ccPresetImportOverlay')?.classList.remove('open');
+}
+function confirmCCPresetImport(strategy){
+  if(!pendingCCPresetImport){closeCCPresetImportModal();return;}
+  if(strategy==='replace'){
+    ccPresetStore=normalizeCCPresetStore(pendingCCPresetImport);
+  } else {
+    ['ta','gb'].forEach(m=>{
+      const incoming=pendingCCPresetImport.presets[m]||{};
+      Object.keys(incoming).forEach(partKey=>{
+        const targetList=getCCPresetList(m,partKey);
+        incoming[partKey].forEach(item=>{
+          const exactDup=targetList.some(x=>x.name===item.name&&x.text===item.text);
+          if(exactDup) return;
+          const sameName=targetList.find(x=>x.name===item.name);
+          if(sameName){
+            sameName.text=item.text;
+          } else {
+            targetList.push({id:makeCCPresetId(),name:item.name,text:item.text});
+          }
+        });
+      });
+    });
+  }
+  const counts=countCCPresets(ccPresetStore);
+  closeCCPresetImportModal();
+  resetCCPresetUiState();
+  persistCCPresets();
+  renderAllCCPresetBars();
+  showCCCardToast(`서식 복원이 완료되었습니다 (현재 자동차보험 ${counts.ta}개 · 건강보험 ${counts.gb}개).`);
+}
+function initCCPresets(){
+  document.querySelectorAll('#ccList .cc-item').forEach(item=>{
+    const detail=item.querySelector('.cc-detail');
+    if(!detail||detail.querySelector('.cc-preset-wrap')) return;
+    const wrap=document.createElement('div');
+    wrap.className='cc-preset-wrap';
+    detail.insertBefore(wrap,detail.firstChild);
+    const symptomEl=detail.querySelector('.cc-symptom');
+    if(symptomEl){
+      symptomEl.addEventListener('input',()=>syncCCPresetMatchedChips(item));
+    }
+  });
+  try{
+    const saved=localStorage.getItem(CC_PRESET_STORAGE_KEY);
+    if(saved){
+      ccPresetStore=normalizeCCPresetStore(JSON.parse(saved));
+    }
+  }catch(_){}
+  renderAllCCPresetBars();
+
+  if(isDesktopApp()){
+    const badge=document.getElementById('ccFileAutoBadge');
+    if(badge) badge.style.display='inline-flex';
+    fetch('/api/cc-presets',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(info=>{
+      if(!info||!info.ok) return;
+      if(badge&&info.path) badge.title='자동 파일 보존 경로: '+info.path;
+      if(info.exists&&info.data){
+        ccPresetStore=normalizeCCPresetStore(info.data);
+        try{localStorage.setItem(CC_PRESET_STORAGE_KEY,JSON.stringify(ccPresetStore));}catch(_){}
+        renderAllCCPresetBars();
+      } else if(!info.exists&&countCCPresets(ccPresetStore).total>0){
+        saveCCPresetsToDesktopFile(ccPresetStore);
+      }
+    }).catch(()=>{});
+  }
 }
 
 // ── C/C — NRS · ROM ──
@@ -4642,7 +5298,7 @@ function copyImgReferral(){
 }
 
 // ── GitHub 릴리즈 버전 확인 ──
-const APP_VERSION='8.0';
+const APP_VERSION='8.1';
 const GITHUB_RELEASES_URL='https://github.com/tardisdoctordalek-wq/tonghap-chart/releases';
 const GITHUB_LATEST_API='https://api.github.com/repos/tardisdoctordalek-wq/tonghap-chart/releases/latest';
 function parseVersionParts(v){
@@ -4694,12 +5350,11 @@ async function checkLatestRelease(){
     const cta=document.getElementById('updateBannerCta');
     if(!banner||!link||!text) return;
     const displayVer=latestTag.startsWith('v')||latestTag.startsWith('V')?latestTag:('v'+latestTag);
-    const assets=Array.isArray(data.assets)?data.assets:[];
-    const exeAsset=isDesktopApp()?assets.find(a=>a&&/\.exe$/i.test(String(a.name||''))&&a.browser_download_url):null;
-    link.href=(exeAsset&&exeAsset.browser_download_url)||data.html_url||GITHUB_RELEASES_URL;
+    const releaseUrl=(typeof data.html_url==='string'&&data.html_url.startsWith('https://github.com/tardisdoctordalek-wq/tonghap-chart/'))?data.html_url:GITHUB_RELEASES_URL;
+    link.href=releaseUrl;
     if(badge) badge.textContent=displayVer;
     text.textContent=`새 버전이 있습니다 (${displayVer} · 현재 v${APP_VERSION})`;
-    if(cta) cta.textContent=exeAsset?'새 .exe 다운로드 →':'릴리즈 페이지 →';
+    if(cta) cta.textContent='릴리즈 페이지 →';
     banner.classList.add('show');
   }catch(_){}
 }
@@ -4731,7 +5386,8 @@ async function checkLatestRelease(){
   const savedDoctor=localStorage.getItem('doctorName');
   if(dn&&savedDoctor) dn.value=savedDoctor;
 
-  // 2-2. C/C NRS·ROM 버튼 생성
+  // 2-2. C/C 부위별 서식 바 및 NRS·ROM 버튼 생성
+  initCCPresets();
   initCCExtra();
 
   // 2-3. 영상촬영 시간 드롭다운 및 초기 렌더
