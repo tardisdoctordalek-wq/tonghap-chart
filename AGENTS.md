@@ -3,7 +3,7 @@
 이 저장소의 통합차트 HTML 및 Windows 데스크톱 앱(`.exe`)을 수정할 때는 항상 다음 규칙과 기술 맥락을 따르세요:
 
 ## 1. 기본 작업 및 버전 동기화 규칙
-1. **최신 파일 기준 작업**: 저장소 루트에 있는 가장 최신 `YYMMDD 통합차트.html` 파일을 기준으로 작업합니다. (업로드 폴더에 이전 날짜 파일이 남아 있더라도 저장소의 최신 파일을 우선 확인하세요.)
+1. **최신 파일 기준 작업**: 저장소 루트에 있는 가장 최신 `YYMMDD 통합차트.html` 파일을 기준으로 작업합니다.
 2. **버전 및 제목 동기화 필수**: 기능 추가·수정 시 별도 지시가 없어도 오늘 날짜 기준으로 아래 항목을 함께 업데이트합니다.
    - **버전업 단위 규칙 (`v8.0` 기준)**:
      - 마이너한 업데이트(버그 수정, 문구/스타일 조정, 작은 편의 개선 등): **`+0.01`** (예: `8.0` → `8.01` → `8.02`)
@@ -16,7 +16,8 @@
    - 스크립트 상수 `APP_VERSION` (`'8.0'`, `'8.01'`, `'8.1'` 등) — GitHub 릴리즈 태그(`v8.x`)와 `compareVersions()` 소수점 단위 비교 기준 버전
    - `desktop/winres/winres.json`의 `file_version` / `product_version` (`8.0` → `8.0.0.0`, `8.01` → `8.0.1.0`, `8.1` → `8.1.0.0`) 및 `FileVersion` / `ProductVersion`도 새 버전으로 동기화
 3. **아티팩트 카드 제공**: 수정 완료 후에는 사용자가 채팅창에서 바로 미리보기·다운로드할 수 있도록 아티팩트 디렉터리에 `YYMMDD 통합차트.html` (`UserFacing: true`, `RequestFeedback: false`)을 함께 생성합니다.
-4. **기존 디자인·코드 규칙 유지**: 단일 HTML 파일 구조, 라이트/다크 모드 CSS 변수(`var(--surface)`, `var(--border)` 등), 기존 복사 함수(`doCopy`) 및 상태 초기화(`setChartMode`) 패턴을 유지합니다.
+4. **기존 디자인·코드 규칙 유지**: 단일 HTML 파일 구조, 라이트/다크 모드 CSS 변수(`var(--surface)`, `var(--border)` 등), 기존 복사 함수(`doCopy`) 및 상태 초기화(`setChartMode`) 패턴을 유지합니다. 기존 네이밍/포맷을 임의로 리팩터링하지 않으며, 함수·변수명 변경 시 이유를 설명합니다.
+5. **대화 스타일**: 가능하면 간단하게 답변하고, 추측이 아닌 사실에 근거해 설명합니다(확실하지 않으면 확실하지 않다고 명시).
 
 ## 2. 병원 차트(EMR) 날짜표 및 RTF 클립보드 규격
 - **날짜표 기준 파일**: `TA.산재.건보 날짜표(8주룰이후 최종).xlsb` (메모 하단 `#dateTableCard`에 표시)
@@ -44,6 +45,5 @@
   - `desktop/winres/`: 병원 로고 기반 다중 해상도 아이콘(`app.ico`, 브랜드 컬러 `#6D9475` 세이지그린 + 화이트 심볼, `IconId: 1`), `PerMonitorV2` DPI 매니페스트, Windows 파일 속성 메타데이터(`winres.json`). HTML에도 동일 디자인 인라인 SVG 파비콘 포함.
 - **`.exe` 중심 GitHub 릴리즈 정책**:
   - 앞으로 배포는 **Windows `.exe` 중심**으로 진행합니다.
-  - GitHub 릴리즈(`v7.x`)를 게시하면 `.github/workflows/build-windows.yml`이 `windows-latest`에서 `go-winres` + `go build -ldflags "-H=windowsgui -s -w"`로 `YYMMDD 통합차트.exe`를 자동 빌드해 릴리즈에 첨부합니다. (`.github/workflows/release-asset.yml`이 HTML도 함께 첨부)
+  - GitHub 릴리즈(`v8.x`)를 게시하면 `.github/workflows/build-windows.yml`이 `windows-latest`에서 `go-winres` + `go build -ldflags "-H=windowsgui -s -w"`로 `YYMMDD 통합차트.exe`를 자동 빌드해 릴리즈에 첨부합니다. (`.github/workflows/release-asset.yml`이 HTML도 함께 첨부)
   - 앱 실행 시 `checkLatestRelease()`가 `APP_VERSION`과 최신 릴리즈 태그를 비교해 새 버전이 있으면 상단 알림 배너를 표시하며, `.exe` 및 HTML 모두 클릭 시 바로 파일을 다운로드하지 않고 GitHub 릴리즈 페이지로 안내합니다 (`.exe` 모드에서는 기본 브라우저로 릴리즈 페이지 열기).
-  - 코드 서명: 유료 공인 서명 없이 사용 중이며, 새 PC 첫 실행 시 SmartScreen에서 `추가 정보 → 실행` 1회 허용으로 사용합니다.
