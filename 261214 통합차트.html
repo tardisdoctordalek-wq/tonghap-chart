@@ -3,8 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>261207 통합차트</title>
+<title>261214 통합차트</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23769E7E'/%3E%3Cstop offset='100%25' stop-color='%23517659'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M13 17h19v10.5H22.2v9H32V47H13V17zm28.5 0H51v10.5h-9.5V17zm0 19.5H51V47h-9.5V36.5z'/%3E%3C/svg%3E">
+<!--
+[261214 업데이트 - v8.2]
+- 특이사항·P/H 입력칸에도 C/C와 동일한 서식 저장·불러오기·관리 기능 추가 (자보·건보 모드별 서식 목록 분리)
+  · 입력칸 상단 서식 칩 클릭 시 즉시 적용, Shift+클릭 시 줄바꿈 이어붙이기
+  · '+ 서식 저장' 등록, '⚙ 관리'에서 이름·문구 수정(✎)·순서 이동(◀ ▶)·삭제(✕)
+  · 차트 '↺ 초기화' 및 모드 전환 시에도 저장된 서식 목록 영구 보호
+- 특이사항·P/H 서식도 기존 C/C 서식과 같은 파일(cc-presets.json)에 자동 보존되며, C/C 카드 '💾 백업 / 📂 복원'에 함께 포함
+- 날짜표 '🖼️ 이미지로 복사' 버튼 및 이미지 폴백 팝업 제거 (날짜표 복사는 RTF/엑셀 호환 표 복사로 일원화)
+-->
 <!--
 [261207 업데이트 - v8.1]
 - C/C 부위별 증상 텍스트 서식 저장·불러오기·관리 기능 추가 (자보·건보 모드별 서식 목록 분리)
@@ -256,6 +265,8 @@
   .cc-card-toast.show{display:block;}
   .cc-card-toast.err{background:rgba(220,38,38,.1);border-color:rgba(220,38,38,.32);color:var(--red);}
   .cc-preset-wrap{margin-bottom:6px;}
+  .note-preset-host .cc-preset-form input.cc-preset-name-inp{flex:1;min-width:140px;width:auto;padding:6px 10px;font-size:12px;border-radius:6px;background:var(--bg);}
+  .note-preset-host .cc-preset-form textarea.cc-preset-text-inp{width:100%;padding:6px 10px;font-size:12px;border-radius:6px;background:var(--bg);min-height:0;}
   .cc-preset-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;}
   .cc-preset-tag{font-size:10px;font-weight:700;color:var(--text3);font-family:'IBM Plex Mono',monospace;margin-right:2px;user-select:none;}
   .cc-preset-chip{display:inline-flex;align-items:center;gap:3px;background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:500;color:var(--text2);cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;user-select:none;max-width:100%;}
@@ -360,11 +371,6 @@
   .dt-sheet-wrap{background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;display:flex;justify-content:center;}
   .dt-hint{font-size:11px;color:var(--text3);margin-top:8px;line-height:1.5;}
   .dt-btn-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px;}
-  .btn-copy-sub{background:var(--surface);color:var(--text2);border:1px solid var(--border);padding:12px 20px;}
-  .btn-copy-sub:hover{border-color:var(--orange);color:var(--orange);opacity:1;}
-  .dt-img-popup{width:min(94vw,560px);padding:24px 22px;text-align:center;}
-  .dt-img-frame{background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:12px;margin:12px 0;overflow-x:auto;}
-  .dt-img-frame img{display:block;margin:0 auto;max-width:100%;height:auto;}
   #pinTopBtn.pinned{border-color:var(--accent)!important;color:var(--accent)!important;background:rgba(79,142,247,.12)!important;}
   /* 영상촬영 모드 (CT / MRI) */
   #chartModeContainer{width:100%;display:flex;flex-direction:column;align-items:center;}
@@ -434,7 +440,7 @@
 <div class="header">
   <div class="sub">Oriental Medicine Chart</div>
   <h1>차트 작성기</h1>
-  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.07 v8.1</div>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.14 v8.2</div>
   <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
     <button onclick="document.getElementById('changelogOverlay').classList.add('open')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📋 수정내역</button>
     <button id="themeToggleBtn" onclick="toggleTheme()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🌙 다크 모드</button>
@@ -455,7 +461,16 @@
     <div class="popup-title" style="margin-bottom:2px;">📋 수정내역</div>
     <div class="popup-sub" style="margin-bottom:16px;">통합 차트 작성기 업데이트 기록</div>
 
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.07 v8.1 (최신)</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.14 v8.2 (최신)</div>
+    <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">특이사항·P/H 입력칸에도 C/C와 동일한 서식 저장 기능 추가 — 입력칸 상단 서식 칩 클릭으로 즉시 적용(Shift+클릭 시 줄바꿈 추가), 자보·건보 모드별 목록 분리, '⚙ 관리'(이름·문구 수정, 순서 이동, 삭제) 지원</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">특이사항·P/H 서식도 C/C 서식과 같은 파일(cc-presets.json)에 자동 보존되며 C/C 상단 '💾 백업 / 📂 복원'에 함께 포함</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">날짜표 '🖼️ 이미지로 복사' 버튼 제거 — 날짜표 복사는 표 복사(데스크톱 RTF / 브라우저 엑셀 호환) 하나로 정리</li>
+    </ul>
+    <div style="height:10px;"></div>
+
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.07 v8.1</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가 · 개선</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">C/C 부위별 증상 텍스트 서식 저장·불러오기 추가 — 각 부위 상단에서 상용구 칩 클릭으로 즉시 적용(Shift+클릭 시 줄바꿈 추가), 자보·건보 모드별 서식 목록 분리 및 '⚙ 관리'(이름·문구 수정, 순서 이동, 삭제) 지원</li>
@@ -773,7 +788,7 @@
     <div class="card-title">C / C &nbsp;<span style="color:var(--text3);font-size:9px;font-family:'IBM Plex Mono',monospace;">주소증</span></div>
     <div class="cc-file-tools">
       <span class="cc-file-badge" id="ccFileAutoBadge" title="PC 전용 데이터 폴더(cc-presets.json)에 서식이 자동 파일 보존됩니다.">📁 파일 자동보존</span>
-      <button type="button" class="cc-file-btn" onclick="exportCCPresetsFile()" title="저장된 자보·건보 C/C 서식을 내 컴퓨터에 .json 파일로 백업합니다.">💾 백업</button>
+      <button type="button" class="cc-file-btn" onclick="exportCCPresetsFile()" title="저장된 자보·건보 C/C·특이사항·P/H 서식을 내 컴퓨터에 .json 파일로 백업합니다.">💾 백업</button>
       <button type="button" class="cc-file-btn" onclick="triggerImportCCPresets()" title="백업해둔 .json 서식 파일을 불러옵니다.">📂 복원</button>
       <input type="file" id="ccPresetFileInput" accept=".json,application/json" style="display:none;" onchange="handleCCPresetFileSelect(event)">
     </div>
@@ -1280,9 +1295,15 @@
 
 <div class="card">
   <div class="card-title">특이사항</div>
-  <textarea id="specialNote" class="auto-grow" rows="1" placeholder="없으면 비워두세요 (기본: x)" style="margin-bottom:10px;" oninput="render()"></textarea>
+  <div class="note-preset-host" data-key="__specialNote" style="margin-bottom:10px;">
+    <div class="cc-preset-wrap"></div>
+    <textarea id="specialNote" class="auto-grow note-preset-target" rows="1" placeholder="없으면 비워두세요 (기본: x)" oninput="render()"></textarea>
+  </div>
   <div class="lbl" style="margin-bottom:6px;">P / H</div>
-  <textarea id="phNote" class="auto-grow" rows="1" placeholder="없으면 비워두세요 (기본: X)" oninput="render()"></textarea>
+  <div class="note-preset-host" data-key="__phNote">
+    <div class="cc-preset-wrap"></div>
+    <textarea id="phNote" class="auto-grow note-preset-target" rows="1" placeholder="없으면 비워두세요 (기본: X)" oninput="render()"></textarea>
+  </div>
 </div>
 
 <div class="card" id="dongsunCard">
@@ -1369,7 +1390,7 @@
 
 <div style="height:12px"></div>
 
-<!-- 날짜표 출력창 (데스크톱 앱: 네이티브 RTF 표 복사 / 브라우저: 엑셀 호환 HTML + 이미지 복사) -->
+<!-- 날짜표 출력창 (데스크톱 앱: 네이티브 RTF 표 복사 / 브라우저: 엑셀 호환 HTML 복사) -->
 <div class="output-wrap" id="dateTableCard">
   <div class="dt-head">
     <div class="out-label" style="margin-bottom:0;color:var(--orange);" id="dateTableTitle">📅 날짜표</div>
@@ -1391,7 +1412,6 @@
 </div>
 <div class="dt-btn-row">
   <button class="btn-copy" id="btnDateTable" style="background:var(--orange);" onclick="copyDateTable()">날짜표 복사</button>
-  <button class="btn-copy btn-copy-sub" id="btnDateTableImg" onclick="copyDateTableImage()">🖼️ 이미지로 복사</button>
 </div>
 </div><!-- /#chartModeContainer -->
 
@@ -1574,19 +1594,6 @@
     <div class="popup-actions">
       <button type="button" class="pop-cancel" onclick="imgSideCP()">취소</button>
       <button type="button" class="pop-confirm" style="background:var(--purple);" onclick="imgSideCF()">확인</button>
-    </div>
-  </div>
-</div>
-
-<!-- 날짜표 이미지 복사 폴백 팝업 (file:// 환경 등) -->
-<div class="overlay" id="dateTableImgOverlay" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="popup dt-img-popup">
-    <div class="popup-title">🖼️ 날짜표 이미지</div>
-    <div class="popup-sub" style="margin-bottom:8px;">브라우저 보안상 로컬 파일(file://)에서는 이미지 자동 복사가 제한될 수 있습니다.<br>아래 이미지를 <strong>우클릭 → 이미지 복사</strong>하거나 PNG로 저장해 붙여넣으세요.</div>
-    <div class="dt-img-frame"><img id="dateTableImgPreview" alt="날짜표 이미지"></div>
-    <div class="popup-actions">
-      <button type="button" class="pop-cancel" onclick="document.getElementById('dateTableImgOverlay').classList.remove('open')">닫기</button>
-      <button type="button" class="pop-confirm" style="background:var(--orange);" onclick="downloadDateTableImage()">PNG 저장</button>
     </div>
   </div>
 </div>
@@ -1913,6 +1920,7 @@ function syncFxSpecialNote(){
   el.value=next?(cur?`${next}${sep}${cur}`:next):cur;
   lastAutoFxNote=next;
   autoResize(el);
+  if(typeof syncCCPresetMatchedChips==='function') syncCCPresetMatchedChips(el.closest('.note-preset-host'));
 }
 function setTaDeadlineMode(mode){
   taDeadlineMode=mode;
@@ -2322,6 +2330,7 @@ function resetChartForm(){
   setDate('firstVisitDateGB',today);
   // C/C 임시 서식 편집폼만 닫기 (저장된 서식 데이터는 절대 삭제하지 않음)
   if(typeof resetCCPresetUiState==='function') resetCCPresetUiState();
+  if(typeof renderAllCCPresetBars==='function') renderAllCCPresetBars();
   // C/C 선택·입력·라벨수정·NRS/ROM/PE 초기화
   Object.keys(ccExtra).forEach(k=>delete ccExtra[k]);
   document.querySelectorAll('#ccList .cc-item').forEach(item=>{
@@ -2791,6 +2800,19 @@ let ccPresetStore={version:1,updatedAt:'',presets:{ta:{},gb:{}}};
 let pendingCCPresetImport=null;
 let ccCardToastTimer=null;
 const ccPresetUiState={manageParts:{},form:null,hintPart:null,hintMsg:'',hintTimer:null};
+// 특이사항·P/H 입력칸도 C/C와 같은 서식 저장소(presets[mode]) 사용 — 내부 키는 '__' 접두어로 C/C 부위명과 구분
+const NOTE_PRESET_FIELDS={__specialNote:{id:'specialNote',label:'특이사항'},__phNote:{id:'phNote',label:'P/H'}};
+function getCCPresetHost(partKey){
+  if(NOTE_PRESET_FIELDS[partKey]) return document.querySelector(`.note-preset-host[data-key="${partKey}"]`);
+  return document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+}
+function getCCPresetTargetEl(host){
+  if(!host) return null;
+  return host.querySelector('.note-preset-target')||host.querySelector('.cc-symptom');
+}
+function getCCPresetFieldLabel(partKey){
+  return NOTE_PRESET_FIELDS[partKey]?NOTE_PRESET_FIELDS[partKey].label:'증상';
+}
 
 function getActiveCCPresetMode(){
   return chartMode==='gb'?'gb':'ta';
@@ -2885,14 +2907,14 @@ function syncCCPresetMatchedChips(item){
   const partKey=item.dataset.key||'';
   const mode=getActiveCCPresetMode();
   const list=(ccPresetStore.presets[mode]&&ccPresetStore.presets[mode][partKey])||[];
-  const curVal=(item.querySelector('.cc-symptom')?.value||'').replace(/\r\n?/g,'\n').trim();
+  const curVal=(getCCPresetTargetEl(item)?.value||'').replace(/\r\n?/g,'\n').trim();
   item.querySelectorAll('.cc-preset-chip[data-pid]').forEach(chip=>{
     const found=list.find(p=>p.id===chip.dataset.pid);
     chip.classList.toggle('matched',!!(found&&curVal&&found.text===curVal));
   });
 }
 function renderAllCCPresetBars(){
-  document.querySelectorAll('#ccList .cc-item').forEach(item=>renderCCPresetBar(item));
+  document.querySelectorAll('#ccList .cc-item, .note-preset-host').forEach(item=>renderCCPresetBar(item));
 }
 function renderCCPresetBar(item){
   if(!item) return;
@@ -2903,7 +2925,7 @@ function renderCCPresetBar(item){
   const list=(ccPresetStore.presets[mode]&&ccPresetStore.presets[mode][partKey])||[];
   const isManaging=!!(ccPresetUiState.manageParts[partKey]&&list.length>0);
   if(!list.length) ccPresetUiState.manageParts[partKey]=false;
-  const curVal=(item.querySelector('.cc-symptom')?.value||'').replace(/\r\n?/g,'\n').trim();
+  const curVal=(getCCPresetTargetEl(item)?.value||'').replace(/\r\n?/g,'\n').trim();
 
   wrap.innerHTML='';
   const bar=document.createElement('div');
@@ -2978,7 +3000,9 @@ function renderCCPresetBar(item){
   addBtn.type='button';
   addBtn.className='cc-preset-add-btn';
   addBtn.textContent='+ 서식 저장';
-  addBtn.title='아래 증상 칸에 입력한 텍스트를 이 부위의 서식으로 저장합니다.';
+  addBtn.title=NOTE_PRESET_FIELDS[partKey]
+    ?`아래 ${getCCPresetFieldLabel(partKey)} 칸에 입력한 텍스트를 서식으로 저장합니다.`
+    :'아래 증상 칸에 입력한 텍스트를 이 부위의 서식으로 저장합니다.';
   addBtn.onclick=()=>openCCPresetSave(partKey);
   bar.appendChild(addBtn);
 
@@ -3013,7 +3037,7 @@ function renderCCPresetBar(item){
     nameInp.type='text';
     nameInp.className='cc-preset-name-inp';
     nameInp.maxLength=32;
-    nameInp.placeholder='서식 이름 (비우면 증상 앞글자 자동)';
+    nameInp.placeholder=`서식 이름 (비우면 ${getCCPresetFieldLabel(partKey)} 앞글자 자동)`;
     nameInp.value=formState.name||'';
     nameInp.addEventListener('keydown',ev=>{
       if(ev.isComposing||ev.keyCode===229) return;
@@ -3042,7 +3066,7 @@ function renderCCPresetBar(item){
       const textInp=document.createElement('textarea');
       textInp.className='auto-grow cc-preset-text-inp';
       textInp.rows=1;
-      textInp.placeholder='저장할 증상 텍스트';
+      textInp.placeholder=`저장할 ${getCCPresetFieldLabel(partKey)} 텍스트`;
       textInp.value=formState.text||'';
       textInp.addEventListener('input',()=>autoResize(textInp));
       textInp.addEventListener('keydown',ev=>{
@@ -3064,9 +3088,9 @@ function renderCCPresetBar(item){
 
 function applyCCPreset(partKey, presetId, appendMode){
   flushAllImeGuards();
-  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  const item=getCCPresetHost(partKey);
   if(!item) return;
-  const symptomEl=item.querySelector('.cc-symptom');
+  const symptomEl=getCCPresetTargetEl(item);
   if(!symptomEl) return;
   const mode=getActiveCCPresetMode();
   const list=getCCPresetList(mode,partKey);
@@ -3082,26 +3106,26 @@ function applyCCPreset(partKey, presetId, appendMode){
 function showCCPartHint(partKey, msg){
   ccPresetUiState.hintPart=partKey;
   ccPresetUiState.hintMsg=msg;
-  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  const item=getCCPresetHost(partKey);
   if(item) renderCCPresetBar(item);
   clearTimeout(ccPresetUiState.hintTimer);
   ccPresetUiState.hintTimer=setTimeout(()=>{
     if(ccPresetUiState.hintPart===partKey){
       ccPresetUiState.hintPart=null;
       ccPresetUiState.hintMsg='';
-      const target=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+      const target=getCCPresetHost(partKey);
       if(target) renderCCPresetBar(target);
     }
   },2500);
 }
 function openCCPresetSave(partKey){
   flushAllImeGuards();
-  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  const item=getCCPresetHost(partKey);
   if(!item) return;
-  const symptomEl=item.querySelector('.cc-symptom');
+  const symptomEl=getCCPresetTargetEl(item);
   const text=(symptomEl?.value||'').replace(/\r\n?/g,'\n').trim();
   if(!text){
-    showCCPartHint(partKey,'먼저 아래 증상 칸에 저장할 문구를 입력해 주세요.');
+    showCCPartHint(partKey,`먼저 아래 ${getCCPresetFieldLabel(partKey)} 칸에 저장할 문구를 입력해 주세요.`);
     if(symptomEl) symptomEl.focus();
     return;
   }
@@ -3116,7 +3140,7 @@ function openCCPresetEdit(partKey, presetId){
   const found=getCCPresetList(mode,partKey).find(p=>p.id===presetId);
   if(!found) return;
   ccPresetUiState.form={key:partKey,editId:found.id,name:found.name,text:found.text};
-  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  const item=getCCPresetHost(partKey);
   if(item) renderCCPresetBar(item);
 }
 function closeCCPresetForm(partKey){
@@ -3124,18 +3148,18 @@ function closeCCPresetForm(partKey){
     ccPresetUiState.form=null;
   }
   if(partKey){
-    const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+    const item=getCCPresetHost(partKey);
     if(item) renderCCPresetBar(item);
   }
 }
 function confirmCCPresetSave(partKey){
   flushAllImeGuards();
-  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  const item=getCCPresetHost(partKey);
   if(!item||!ccPresetUiState.form||ccPresetUiState.form.key!==partKey) return;
   const formState=ccPresetUiState.form;
   const nameInp=item.querySelector('.cc-preset-name-inp');
   const textInp=item.querySelector('.cc-preset-text-inp');
-  const symptomEl=item.querySelector('.cc-symptom');
+  const symptomEl=getCCPresetTargetEl(item);
 
   let finalText='';
   if(formState.editId){
@@ -3172,7 +3196,7 @@ function toggleCCPresetManage(partKey){
   if(!next&&ccPresetUiState.form&&ccPresetUiState.form.key===partKey){
     ccPresetUiState.form=null;
   }
-  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  const item=getCCPresetHost(partKey);
   if(item) renderCCPresetBar(item);
 }
 function moveCCPreset(partKey, presetId, delta){
@@ -3185,7 +3209,7 @@ function moveCCPreset(partKey, presetId, delta){
   list[idx]=list[nextIdx];
   list[nextIdx]=tmp;
   persistCCPresets();
-  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  const item=getCCPresetHost(partKey);
   if(item) renderCCPresetBar(item);
 }
 function deleteCCPreset(partKey, presetId){
@@ -3202,14 +3226,14 @@ function deleteCCPreset(partKey, presetId){
     ccPresetUiState.form=null;
   }
   persistCCPresets();
-  const item=document.querySelector(`#ccList .cc-item[data-key="${partKey}"]`);
+  const item=getCCPresetHost(partKey);
   if(item) renderCCPresetBar(item);
 }
 async function exportCCPresetsFile(){
   flushAllImeGuards();
   const counts=countCCPresets(ccPresetStore);
   if(counts.total===0){
-    showCCCardToast('저장된 C/C 서식이 아직 없습니다. 부위별 "+ 서식 저장"으로 서식을 먼저 추가해 주세요.',true);
+    showCCCardToast('저장된 서식이 아직 없습니다. C/C 부위별·특이사항·P/H의 "+ 서식 저장"으로 서식을 먼저 추가해 주세요.',true);
     return;
   }
   const now=new Date();
@@ -3227,7 +3251,7 @@ async function exportCCPresetsFile(){
     try{
       const handle=await window.showSaveFilePicker({
         suggestedName:fileName,
-        types:[{description:'통합차트 C/C 서식 파일 (.json)',accept:{'application/json':['.json']}}]
+        types:[{description:'통합차트 서식 파일 (.json)',accept:{'application/json':['.json']}}]
       });
       const writable=await handle.createWritable();
       await writable.write(payload);
@@ -3262,13 +3286,13 @@ async function handleCCPresetFileSelect(ev){
     const rawText=await file.text();
     const parsed=JSON.parse(rawText);
     if(!isValidCCPresetPayload(parsed)){
-      showCCCardToast('올바른 통합차트 C/C 서식(.json) 파일이 아닙니다.',true);
+      showCCCardToast('올바른 통합차트 서식(.json) 파일이 아닙니다.',true);
       return;
     }
     const normalized=normalizeCCPresetStore(parsed);
     const counts=countCCPresets(normalized);
     if(counts.total===0){
-      showCCCardToast('선택한 파일 안에 저장된 C/C 서식이 없습니다.',true);
+      showCCCardToast('선택한 파일 안에 저장된 서식이 없습니다.',true);
       return;
     }
     pendingCCPresetImport=normalized;
@@ -3327,6 +3351,10 @@ function initCCPresets(){
     if(symptomEl){
       symptomEl.addEventListener('input',()=>syncCCPresetMatchedChips(item));
     }
+  });
+  document.querySelectorAll('.note-preset-host').forEach(host=>{
+    const target=getCCPresetTargetEl(host);
+    if(target) target.addEventListener('input',()=>syncCCPresetMatchedChips(host));
   });
   try{
     const saved=localStorage.getItem(CC_PRESET_STORAGE_KEY);
@@ -4413,7 +4441,6 @@ function copyMemo(){flushAllImeGuards();const t=buildMemo();const b=document.get
 
 // ── 날짜표 (TA.산재.건보 날짜표 8주룰 이후 최종 기준) ──
 const DT_WEEKDAYS=['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
-let lastDateTablePngUrl='';
 function getDateTableType(){
   if(chartMode==='gb') return 'gb';
   const eff=dateTableTaOverride||taDeadlineMode;
@@ -4668,79 +4695,6 @@ function copyDateTable(){
   }
   copyRichTable(html,tsv,btn,'날짜표 복사 (엑셀 호환)');
 }
-function renderDateTableToCanvas(model){
-  const colW=82, rowH=22, cols=6, rows=model.rows.length;
-  const pad=1;
-  const w=colW*cols+pad*2;
-  const h=rowH*rows+pad*2;
-  const scale=2;
-  const canvas=document.createElement('canvas');
-  canvas.width=w*scale;
-  canvas.height=h*scale;
-  const ctx=canvas.getContext('2d');
-  ctx.scale(scale,scale);
-  ctx.fillStyle='#FFFFFF';
-  ctx.fillRect(0,0,w,h);
-
-  for(let r=0;r<rows;r++){
-    for(let c=0;c<cols;c++){
-      const cell=model.rows[r][c]||{t:''};
-      const x=pad+c*colW;
-      const y=pad+r*rowH;
-      ctx.fillStyle=cell.bg||'#FFFFFF';
-      ctx.fillRect(x,y,colW,rowH);
-      ctx.strokeStyle='#000000';
-      ctx.lineWidth=1;
-      ctx.strokeRect(x+0.5,y+0.5,colW,rowH);
-      if(cell.t){
-        ctx.fillStyle=cell.color||'#000000';
-        ctx.font=`${cell.bold?'700':'400'} 11px "맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif`;
-        ctx.textAlign='center';
-        ctx.textBaseline='middle';
-        ctx.fillText(cell.t,x+colW/2,y+rowH/2+0.5);
-      }
-    }
-  }
-  return canvas;
-}
-function openDateTableImageFallback(canvas){
-  const dataUrl=canvas.toDataURL('image/png');
-  lastDateTablePngUrl=dataUrl;
-  const img=document.getElementById('dateTableImgPreview');
-  if(img) img.src=dataUrl;
-  const ov=document.getElementById('dateTableImgOverlay');
-  if(ov) ov.classList.add('open');
-}
-function downloadDateTableImage(){
-  if(!lastDateTablePngUrl) return;
-  const model=buildDateTableModel();
-  const name=(document.getElementById('patientName')?.value.trim()||'환자').replace(/[\\/:*?"<>|]/g,'');
-  const a=document.createElement('a');
-  a.href=lastDateTablePngUrl;
-  a.download=`날짜표_${model.fileTag}_${name}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-}
-function copyDateTableImage(){
-  flushAllImeGuards();
-  const model=buildDateTableModel();
-  const canvas=renderDateTableToCanvas(model);
-  const btn=document.getElementById('btnDateTableImg');
-  const orig='🖼️ 이미지로 복사';
-  if(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext&&canvas.toBlob){
-    canvas.toBlob(blob=>{
-      if(!blob){openDateTableImageFallback(canvas);return;}
-      navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(()=>{
-        btn.textContent='✓ 이미지 복사됨!';
-        setTimeout(()=>btn.textContent=orig,1500);
-      }).catch(()=>openDateTableImageFallback(canvas));
-    },'image/png');
-  } else {
-    openDateTableImageFallback(canvas);
-  }
-}
-
 // ── 한글 IME 창 전환·포커스 이동 시 마지막 조합 글자 유실 자동 복구 ──
 const imeGuardMap=new WeakMap();
 let lastImeTarget=null;
@@ -5298,7 +5252,7 @@ function copyImgReferral(){
 }
 
 // ── GitHub 릴리즈 버전 확인 ──
-const APP_VERSION='8.1';
+const APP_VERSION='8.2';
 const GITHUB_RELEASES_URL='https://github.com/tardisdoctordalek-wq/tonghap-chart/releases';
 const GITHUB_LATEST_API='https://api.github.com/repos/tardisdoctordalek-wq/tonghap-chart/releases/latest';
 function parseVersionParts(v){
