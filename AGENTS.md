@@ -39,7 +39,7 @@
     - `POST /api/copy-text` (`CF_UNICODETEXT`)
     - `POST /api/always-on-top` (`📌 항상 위` 창 고정 토글)
     - `POST /api/open-url` (업데이트 배너 클릭 시 기본 브라우저로 GitHub URL 열기 — `https://github.com/tardisdoctordalek-wq/tonghap-chart/` 도메인만 허용)
-    - `GET/POST /api/cc-presets` (`desktop/presets.go`, `%LOCALAPPDATA%\TonghapChart\cc-presets.json`에 C/C 부위별 서식 원자적 파일 저장 및 `.bak` 복구 지원)
+    - `GET/POST /api/cc-presets` (`desktop/presets.go`, `%LOCALAPPDATA%\TonghapChart\cc-presets.json`에 C/C 부위별·특이사항·P/H 서식 원자적 파일 저장 및 `.bak` 복구 지원)
   - `desktop/clipboard_windows.go`: Win32 `user32.dll` / `kernel32.dll` / `shcore.dll` / `shell32.dll` 직접 호출 (`runtime.LockOSThread()`로 클립보드 스레드 안전성 보장)
   - `desktop/embed_html.go`: 빌드 시 최신 `*통합차트.html`을 `desktop/chart.html`로 복사해 `//go:embed` 임베드
   - `desktop/winres/`: 병원 로고 기반 다중 해상도 아이콘(`app.ico`, 브랜드 컬러 `#6D9475` 세이지그린 + 화이트 심볼, `IconId: 1`), `PerMonitorV2` DPI 매니페스트, Windows 파일 속성 메타데이터(`winres.json`). HTML에도 동일 디자인 인라인 SVG 파비콘 포함.
