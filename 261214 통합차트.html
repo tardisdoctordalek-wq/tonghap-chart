@@ -12,6 +12,7 @@
   · '+ 서식 저장' 등록, '⚙ 관리'에서 이름·문구 수정(✎)·순서 이동(◀ ▶)·삭제(✕)
   · 차트 '↺ 초기화' 및 모드 전환 시에도 저장된 서식 목록 영구 보호
 - 특이사항·P/H 서식도 기존 C/C 서식과 같은 파일(cc-presets.json)에 자동 보존되며, C/C 카드 '💾 백업 / 📂 복원'에 함께 포함
+- 날짜표 '🖼️ 이미지로 복사' 버튼 및 이미지 폴백 팝업 제거 (날짜표 복사는 RTF/엑셀 호환 표 복사로 일원화)
 -->
 <!--
 [261207 업데이트 - v8.1]
@@ -370,11 +371,6 @@
   .dt-sheet-wrap{background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;display:flex;justify-content:center;}
   .dt-hint{font-size:11px;color:var(--text3);margin-top:8px;line-height:1.5;}
   .dt-btn-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px;}
-  .btn-copy-sub{background:var(--surface);color:var(--text2);border:1px solid var(--border);padding:12px 20px;}
-  .btn-copy-sub:hover{border-color:var(--orange);color:var(--orange);opacity:1;}
-  .dt-img-popup{width:min(94vw,560px);padding:24px 22px;text-align:center;}
-  .dt-img-frame{background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:12px;margin:12px 0;overflow-x:auto;}
-  .dt-img-frame img{display:block;margin:0 auto;max-width:100%;height:auto;}
   #pinTopBtn.pinned{border-color:var(--accent)!important;color:var(--accent)!important;background:rgba(79,142,247,.12)!important;}
   /* 영상촬영 모드 (CT / MRI) */
   #chartModeContainer{width:100%;display:flex;flex-direction:column;align-items:center;}
@@ -470,6 +466,7 @@
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">특이사항·P/H 입력칸에도 C/C와 동일한 서식 저장 기능 추가 — 입력칸 상단 서식 칩 클릭으로 즉시 적용(Shift+클릭 시 줄바꿈 추가), 자보·건보 모드별 목록 분리, '⚙ 관리'(이름·문구 수정, 순서 이동, 삭제) 지원</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">특이사항·P/H 서식도 C/C 서식과 같은 파일(cc-presets.json)에 자동 보존되며 C/C 상단 '💾 백업 / 📂 복원'에 함께 포함</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">날짜표 '🖼️ 이미지로 복사' 버튼 제거 — 날짜표 복사는 표 복사(데스크톱 RTF / 브라우저 엑셀 호환) 하나로 정리</li>
     </ul>
     <div style="height:10px;"></div>
 
@@ -1393,7 +1390,7 @@
 
 <div style="height:12px"></div>
 
-<!-- 날짜표 출력창 (데스크톱 앱: 네이티브 RTF 표 복사 / 브라우저: 엑셀 호환 HTML + 이미지 복사) -->
+<!-- 날짜표 출력창 (데스크톱 앱: 네이티브 RTF 표 복사 / 브라우저: 엑셀 호환 HTML 복사) -->
 <div class="output-wrap" id="dateTableCard">
   <div class="dt-head">
     <div class="out-label" style="margin-bottom:0;color:var(--orange);" id="dateTableTitle">📅 날짜표</div>
@@ -1415,7 +1412,6 @@
 </div>
 <div class="dt-btn-row">
   <button class="btn-copy" id="btnDateTable" style="background:var(--orange);" onclick="copyDateTable()">날짜표 복사</button>
-  <button class="btn-copy btn-copy-sub" id="btnDateTableImg" onclick="copyDateTableImage()">🖼️ 이미지로 복사</button>
 </div>
 </div><!-- /#chartModeContainer -->
 
@@ -1598,19 +1594,6 @@
     <div class="popup-actions">
       <button type="button" class="pop-cancel" onclick="imgSideCP()">취소</button>
       <button type="button" class="pop-confirm" style="background:var(--purple);" onclick="imgSideCF()">확인</button>
-    </div>
-  </div>
-</div>
-
-<!-- 날짜표 이미지 복사 폴백 팝업 (file:// 환경 등) -->
-<div class="overlay" id="dateTableImgOverlay" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="popup dt-img-popup">
-    <div class="popup-title">🖼️ 날짜표 이미지</div>
-    <div class="popup-sub" style="margin-bottom:8px;">브라우저 보안상 로컬 파일(file://)에서는 이미지 자동 복사가 제한될 수 있습니다.<br>아래 이미지를 <strong>우클릭 → 이미지 복사</strong>하거나 PNG로 저장해 붙여넣으세요.</div>
-    <div class="dt-img-frame"><img id="dateTableImgPreview" alt="날짜표 이미지"></div>
-    <div class="popup-actions">
-      <button type="button" class="pop-cancel" onclick="document.getElementById('dateTableImgOverlay').classList.remove('open')">닫기</button>
-      <button type="button" class="pop-confirm" style="background:var(--orange);" onclick="downloadDateTableImage()">PNG 저장</button>
     </div>
   </div>
 </div>
@@ -4458,7 +4441,6 @@ function copyMemo(){flushAllImeGuards();const t=buildMemo();const b=document.get
 
 // ── 날짜표 (TA.산재.건보 날짜표 8주룰 이후 최종 기준) ──
 const DT_WEEKDAYS=['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
-let lastDateTablePngUrl='';
 function getDateTableType(){
   if(chartMode==='gb') return 'gb';
   const eff=dateTableTaOverride||taDeadlineMode;
@@ -4713,79 +4695,6 @@ function copyDateTable(){
   }
   copyRichTable(html,tsv,btn,'날짜표 복사 (엑셀 호환)');
 }
-function renderDateTableToCanvas(model){
-  const colW=82, rowH=22, cols=6, rows=model.rows.length;
-  const pad=1;
-  const w=colW*cols+pad*2;
-  const h=rowH*rows+pad*2;
-  const scale=2;
-  const canvas=document.createElement('canvas');
-  canvas.width=w*scale;
-  canvas.height=h*scale;
-  const ctx=canvas.getContext('2d');
-  ctx.scale(scale,scale);
-  ctx.fillStyle='#FFFFFF';
-  ctx.fillRect(0,0,w,h);
-
-  for(let r=0;r<rows;r++){
-    for(let c=0;c<cols;c++){
-      const cell=model.rows[r][c]||{t:''};
-      const x=pad+c*colW;
-      const y=pad+r*rowH;
-      ctx.fillStyle=cell.bg||'#FFFFFF';
-      ctx.fillRect(x,y,colW,rowH);
-      ctx.strokeStyle='#000000';
-      ctx.lineWidth=1;
-      ctx.strokeRect(x+0.5,y+0.5,colW,rowH);
-      if(cell.t){
-        ctx.fillStyle=cell.color||'#000000';
-        ctx.font=`${cell.bold?'700':'400'} 11px "맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif`;
-        ctx.textAlign='center';
-        ctx.textBaseline='middle';
-        ctx.fillText(cell.t,x+colW/2,y+rowH/2+0.5);
-      }
-    }
-  }
-  return canvas;
-}
-function openDateTableImageFallback(canvas){
-  const dataUrl=canvas.toDataURL('image/png');
-  lastDateTablePngUrl=dataUrl;
-  const img=document.getElementById('dateTableImgPreview');
-  if(img) img.src=dataUrl;
-  const ov=document.getElementById('dateTableImgOverlay');
-  if(ov) ov.classList.add('open');
-}
-function downloadDateTableImage(){
-  if(!lastDateTablePngUrl) return;
-  const model=buildDateTableModel();
-  const name=(document.getElementById('patientName')?.value.trim()||'환자').replace(/[\\/:*?"<>|]/g,'');
-  const a=document.createElement('a');
-  a.href=lastDateTablePngUrl;
-  a.download=`날짜표_${model.fileTag}_${name}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-}
-function copyDateTableImage(){
-  flushAllImeGuards();
-  const model=buildDateTableModel();
-  const canvas=renderDateTableToCanvas(model);
-  const btn=document.getElementById('btnDateTableImg');
-  const orig='🖼️ 이미지로 복사';
-  if(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext&&canvas.toBlob){
-    canvas.toBlob(blob=>{
-      if(!blob){openDateTableImageFallback(canvas);return;}
-      navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(()=>{
-        btn.textContent='✓ 이미지 복사됨!';
-        setTimeout(()=>btn.textContent=orig,1500);
-      }).catch(()=>openDateTableImageFallback(canvas));
-    },'image/png');
-  } else {
-    openDateTableImageFallback(canvas);
-  }
-}
-
 // ── 한글 IME 창 전환·포커스 이동 시 마지막 조합 글자 유실 자동 복구 ──
 const imeGuardMap=new WeakMap();
 let lastImeTarget=null;
