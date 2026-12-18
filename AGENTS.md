@@ -15,6 +15,7 @@
    - `#changelogOverlay` (`📋 수정내역` 팝업) 최상단에 신규 버전 `(최신)` 추가 및 직전 버전의 `(최신)` 제거 (`var(--text3)`)
    - 스크립트 상수 `APP_VERSION` (`'8.0'`, `'8.01'`, `'8.1'` 등) — GitHub 릴리즈 태그(`v8.x`)와 `compareVersions()` 소수점 단위 비교 기준 버전
    - `desktop/winres/winres.json`의 `file_version` / `product_version` (`8.0` → `8.0.0.0`, `8.01` → `8.0.1.0`, `8.1` → `8.1.0.0`) 및 `FileVersion` / `ProductVersion`도 새 버전으로 동기화
+   - `README.md`의 현재 최신 버전·날짜·파일명(`YYMMDD 통합차트.exe` / `YYMMDD 통합차트.html`) 및 추가·변경된 주요 기능도 함께 동기화
 3. **아티팩트 카드 제공**: 수정 완료 후에는 사용자가 채팅창에서 바로 미리보기·다운로드할 수 있도록 아티팩트 디렉터리에 `YYMMDD 통합차트.html` (`UserFacing: true`, `RequestFeedback: false`)을 함께 생성합니다.
 4. **기존 디자인·코드 규칙 유지**: 단일 HTML 파일 구조, 라이트/다크 모드 CSS 변수(`var(--surface)`, `var(--border)` 등), 기존 복사 함수(`doCopy`) 및 상태 초기화(`setChartMode`) 패턴을 유지합니다. 기존 네이밍/포맷을 임의로 리팩터링하지 않으며, 함수·변수명 변경 시 이유를 설명합니다.
 5. **대화 스타일**: 가능하면 간단하게 답변하고, 추측이 아닌 사실에 근거해 설명합니다(확실하지 않으면 확실하지 않다고 명시).
