@@ -3,9 +3,9 @@
 자동차보험(TA) · 건강보험 통합 초진/입원/통원 차트, 영상촬영(CT/MRI) 예약·의뢰서, 도수의뢰, 메모, 날짜표를 한 번에 작성하고 병원 차트(EMR)에 바로 붙여넣을 수 있는 도구입니다.
 
 ## 현재 최신 버전
-- **v8.2** (`2026.12.14`) — [GitHub Releases](https://github.com/tardisdoctordalek-wq/tonghap-chart/releases/latest)에서 다운로드
-  - **Windows 데스크톱 앱 (`261214 통합차트.exe`)**: 별도 설치 없이 단일 `.exe` 실행 (권장)
-  - **단일 HTML (`261214 통합차트.html`)**: 웹 브라우저에서 바로 실행 가능
+- **v8.21** (`2026.12.22`) — [GitHub Releases](https://github.com/tardisdoctordalek-wq/tonghap-chart/releases/latest)에서 다운로드
+  - **Windows 데스크톱 앱 (`261222 통합차트.exe`)**: 별도 설치 없이 단일 `.exe` 실행 (권장)
+  - **단일 HTML (`261222 통합차트.html`)**: 웹 브라우저에서 바로 실행 가능
 
 ## 주요 기능
 - **자동차보험 / 건강보험 통합 차팅**: C/C(NRS·ROM·이학적검사), XR, 물리치료(ICT), 액팅, 첩약/변증, 입원기한(경상/골절 자동 계산), 치료동선 드래그 정렬, 도수의뢰, 메모 자동 생성, `↺ 초기화` 지원

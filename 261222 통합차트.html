@@ -3,8 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>261214 통합차트</title>
+<title>261222 통합차트</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23769E7E'/%3E%3Cstop offset='100%25' stop-color='%23517659'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M13 17h19v10.5H22.2v9H32V47H13V17zm28.5 0H51v10.5h-9.5V17zm0 19.5H51V47h-9.5V36.5z'/%3E%3C/svg%3E">
+<!--
+[261222 업데이트 - v8.21]
+- (버그 수정) Windows 데스크톱 앱(.exe)·브라우저에서 한글 입력 후 창 전환 시 마지막 글자가 종종 소실되던 IME 복구 로직 빈틈 보강
+  · 5초 경과 시 복구를 포기하던 시간 제한 제거 (입력 후 잠시 멈췄다가 다른 창을 클릭해도 마지막 조합 글자 복구 유지)
+  · 복구 검사 시점을 blur/focusout/compositionend뿐 아니라 다단계 지연(0/50/150/350ms), 창 복귀(window.focus), 클릭 직전(pointerdown), Alt 키 입력 시점까지 확장
+  · 수정·덮어쓰기·반복 음절("서서" 등)·조합 중 Backspace(e.code) 처리 및 다중 입력칸 추적(imeGuardedEls) 보강
+  · 영상촬영 모드 입력칸(renderImg/onImgCustomPartInput) 및 건보 C/C 라벨 수정 칸(blur 저장 전 복구) 반영
+-->
 <!--
 [261214 업데이트 - v8.2]
 - 특이사항·P/H 입력칸에도 C/C와 동일한 서식 저장·불러오기·관리 기능 추가 (자보·건보 모드별 서식 목록 분리)
@@ -440,7 +448,7 @@
 <div class="header">
   <div class="sub">Oriental Medicine Chart</div>
   <h1>차트 작성기</h1>
-  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.14 v8.2</div>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.22 v8.21</div>
   <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
     <button onclick="document.getElementById('changelogOverlay').classList.add('open')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📋 수정내역</button>
     <button id="themeToggleBtn" onclick="toggleTheme()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🌙 다크 모드</button>
@@ -461,7 +469,14 @@
     <div class="popup-title" style="margin-bottom:2px;">📋 수정내역</div>
     <div class="popup-sub" style="margin-bottom:16px;">통합 차트 작성기 업데이트 기록</div>
 
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.14 v8.2 (최신)</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.22 v8.21 (최신)</div>
+    <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 버그 수정</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">한글 입력 후 창 전환 시 마지막 글자가 종종 소실되던 문제 수정 — 5초 복구 제한 제거, 다단계 지연·창 복귀(focus)·클릭 직전(pointerdown)·Alt 키 복구 점검 확장, 수정·덮어쓰기·영상촬영·C/C 라벨 입력칸까지 복구 연동 보강</li>
+    </ul>
+    <div style="height:10px;"></div>
+
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.14 v8.2</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">특이사항·P/H 입력칸에도 C/C와 동일한 서식 저장 기능 추가 — 입력칸 상단 서식 칩 클릭으로 즉시 적용(Shift+클릭 시 줄바꿈 추가), 자보·건보 모드별 목록 분리, '⚙ 관리'(이름·문구 수정, 순서 이동, 삭제) 지원</li>
@@ -1918,6 +1933,7 @@ function syncFxSpecialNote(){
     }
   }
   el.value=next?(cur?`${next}${sep}${cur}`:next):cur;
+  if(typeof clearImeGuard==='function') clearImeGuard(el);
   lastAutoFxNote=next;
   autoResize(el);
   if(typeof syncCCPresetMatchedChips==='function') syncCCPresetMatchedChips(el.closest('.note-preset-host'));
@@ -2088,7 +2104,7 @@ function toggleXrNone(){
     }
     Object.keys(xrState).forEach(k=>delete xrState[k]);
     document.querySelectorAll('#xrGrid .xr-chip:not(.locked)').forEach(el=>{const o=el.querySelector('.side-badge');if(o)o.remove();el.classList.remove('active');});
-    if(customInput){customInput.value='';if(typeof imeGuardMap!=='undefined')imeGuardMap.delete(customInput);}
+    if(customInput){customInput.value='';if(typeof clearImeGuard==='function')clearImeGuard(customInput);}
     grid.style.opacity='.4';grid.style.pointerEvents='none';
     if(customInput){customInput.disabled=true;customInput.style.opacity='.4';}
   } else {
@@ -2106,7 +2122,7 @@ function toggleTx2Holiday(){
   if(chk) chk.style.display=tx2Holiday?'block':'none';
   // 칩 선택 초기화 후 재렌더
   document.querySelectorAll('#tx2TimeChips .act-chip').forEach(c=>c.classList.remove('active'));
-  const inp=document.getElementById('tx2TimeInput'); if(inp) inp.value='';
+  const inp=document.getElementById('tx2TimeInput'); if(inp){inp.value='';if(typeof clearImeGuard==='function')clearImeGuard(inp);}
   renderTx2TimeChips();
   render();
 }
@@ -2149,7 +2165,7 @@ function setTx2(mode){
     if(hbox){hbox.style.background='var(--surface2)';hbox.style.borderColor='var(--border)';}
     if(hchk) hchk.style.display='none';
     const inp=document.getElementById('tx2TimeInput');
-    if(inp) inp.value='';
+    if(inp){inp.value='';if(typeof clearImeGuard==='function')clearImeGuard(inp);}
   }
   render();
 }
@@ -2158,7 +2174,7 @@ function selectTx2Time(el){
   document.querySelectorAll('#tx2TimeChips .act-chip').forEach(c=>c.classList.remove('active'));
   el.classList.add('active');
   const inp=document.getElementById('tx2TimeInput');
-  if(inp) inp.value='';
+  if(inp){inp.value='';if(typeof clearImeGuard==='function')clearImeGuard(inp);}
   render();
 }
 
@@ -2342,7 +2358,7 @@ function resetChartForm(){
     if(lbl){lbl.textContent=item.dataset.key||'';lbl.style.display='';}
     item.querySelectorAll('.cc-detail .cc-symptom,.cc-detail .cc-onset').forEach(inp=>{
       inp.value='';
-      if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(inp);
+      if(typeof clearImeGuard==='function') clearImeGuard(inp);
       autoResize(inp);
     });
     const nrsRow=item.querySelector('.nrs-row');
@@ -2535,12 +2551,16 @@ function editCCLabel(e, btn){
   btn.style.display='none';
   input.focus();input.select();
 
+  let saved=false;
   function save(){
+    if(saved) return;
+    saved=true;
+    if(typeof tryRestoreIme==='function') tryRestoreIme(input, true);
     const newLabel=input.value.trim()||original;
     const newSpan=document.createElement('span');
     newSpan.className='cc-label';
     newSpan.textContent=newLabel;
-    wrap.replaceWith(newSpan);
+    if(wrap.parentNode) wrap.replaceWith(newSpan);
     btn.style.display='';
     render();
   }
@@ -3098,7 +3118,7 @@ function applyCCPreset(partKey, presetId, appendMode){
   if(!found) return;
   const cur=symptomEl.value.replace(/\r\n?/g,'\n').trim();
   symptomEl.value=(appendMode&&cur)?(cur+'\n'+found.text):found.text;
-  if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(symptomEl);
+  if(typeof clearImeGuard==='function') clearImeGuard(symptomEl);
   autoResize(symptomEl);
   syncCCPresetMatchedChips(item);
   render();
@@ -4270,7 +4290,7 @@ function resetDosuState(){
   dosuEnabled=false; dosuDisease=''; dosuSilbi='';
   updateDosuCheckUI();
   document.querySelectorAll('#dosuDiseaseGroup .act-chip, #dosuSilbiGroup .act-chip').forEach(c=>c.classList.remove('active'));
-  ['dosuNote','dosuCourse','dosuTotal'].forEach(id=>{const el=document.getElementById(id);if(el){el.value='';if(typeof imeGuardMap!=='undefined')imeGuardMap.delete(el);autoResize(el);}});
+  ['dosuNote','dosuCourse','dosuTotal'].forEach(id=>{const el=document.getElementById(id);if(el){el.value='';if(typeof clearImeGuard==='function')clearImeGuard(el);autoResize(el);}});
 }
 function buildDosuLines(){
   const name=document.getElementById('patientName').value.trim()||'OOO';
@@ -4697,59 +4717,107 @@ function copyDateTable(){
 }
 // ── 한글 IME 창 전환·포커스 이동 시 마지막 조합 글자 유실 자동 복구 ──
 const imeGuardMap=new WeakMap();
+const imeGuardedEls=new Set();
 let lastImeTarget=null;
 function isImeTarget(el){
   if(!el||el.dataset?.copyTmp) return false;
   return el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&(!el.type||el.type==='text'));
 }
+function clearImeGuard(el){
+  if(!el) return;
+  const st=imeGuardMap.get(el);
+  if(st){
+    st.composing=false;
+    st.compData='';
+    st.compValue='';
+    st.strippedValue='';
+    st.commitAt=0;
+    if(st.timers&&st.timers.length){st.timers.forEach(clearTimeout);st.timers=[];}
+  }
+  imeGuardedEls.delete(el);
+}
+function notifyImeRestored(el){
+  autoResize(el);
+  if(el.id==='doctorName'){
+    try{localStorage.setItem('doctorName',el.value);}catch(_){}
+  }
+  if(typeof syncCCPresetMatchedChips==='function'){
+    const ccItem=el.closest('.cc-item');
+    if(ccItem) syncCCPresetMatchedChips(ccItem);
+    const noteHost=el.closest('.note-preset-host');
+    if(noteHost) syncCCPresetMatchedChips(noteHost);
+  }
+  if(el.id==='tx2TimeInput') onTx2DirectInput();
+  else if(el.id==='imgPatientName') renderImg();
+  else if(el.id==='imgCustomPart') onImgCustomPartInput();
+  else render();
+}
 function tryRestoreIme(el, forceCheck){
   if(!isImeTarget(el)) return false;
   const st=imeGuardMap.get(el);
   if(!st||st.deleting||!st.compValue||!st.compData) return false;
-  if(performance.now()-st.lastCompAt>5000) return false;
+  // 정상 확정 후 일정 시간(600ms) 이상 지났고 값이 확정 상태 그대로면 감시 종료
+  if(!st.composing&&st.commitAt&&(performance.now()-st.commitAt>600)&&el.value===st.compValue){
+    clearImeGuard(el);
+    return false;
+  }
   const lostFocus=forceCheck||(document.activeElement!==el)||!document.hasFocus()||document.hidden;
   if(lostFocus&&el.value===st.strippedValue&&el.value!==st.compValue){
     const restored=st.compValue;
     const pos=st.selPos;
-    st.compData=''; st.compValue=''; st.strippedValue=''; st.composing=false;
+    clearImeGuard(el);
     el.value=restored;
-    autoResize(el);
     if(document.activeElement===el){
       try{el.setSelectionRange(pos,pos);}catch(_){}
     }
-    if(el.id==='doctorName'){
-      try{localStorage.setItem('doctorName',el.value);}catch(_){}
-    }
-    if(el.id==='tx2TimeInput') onTx2DirectInput();
-    else render();
+    notifyImeRestored(el);
     return true;
   }
   return false;
 }
 function flushAllImeGuards(){
-  if(lastImeTarget) tryRestoreIme(lastImeTarget, true);
+  const targets=new Set(imeGuardedEls);
+  if(lastImeTarget) targets.add(lastImeTarget);
+  if(isImeTarget(document.activeElement)) targets.add(document.activeElement);
+  targets.forEach(el=>tryRestoreIme(el, true));
 }
 (function initKoreanImeFix(){
   function getSt(el){
     let st=imeGuardMap.get(el);
     if(!st){
-      st={composing:false,compData:'',compValue:'',strippedValue:'',selPos:0,deleting:false,lastCompAt:0};
+      st={composing:false,compData:'',compValue:'',strippedValue:'',selPos:0,deleting:false,lastCompAt:0,commitAt:0,timers:[]};
       imeGuardMap.set(el,st);
     }
     return st;
   }
-  function scheduleCheck(el){
+  function scheduleCheck(el, force){
     if(!isImeTarget(el)) return;
-    setTimeout(()=>tryRestoreIme(el,false),0);
-    setTimeout(()=>tryRestoreIme(el,false),60);
+    const st=getSt(el);
+    if(st.timers.length){st.timers.forEach(clearTimeout);st.timers=[];}
+    [0,50,150,350].forEach(ms=>{
+      st.timers.push(setTimeout(()=>tryRestoreIme(el,!!force),ms));
+    });
+  }
+  function checkAllActive(force){
+    const targets=new Set(imeGuardedEls);
+    if(isImeTarget(document.activeElement)) targets.add(document.activeElement);
+    if(lastImeTarget) targets.add(lastImeTarget);
+    targets.forEach(el=>{
+      if(force) tryRestoreIme(el, true);
+      scheduleCheck(el, force);
+    });
   }
   document.addEventListener('keydown',e=>{
     if(!isImeTarget(e.target)) return;
     const st=getSt(e.target);
-    if(e.key==='Backspace'||e.key==='Delete'||e.key==='Escape'||
-       ((e.ctrlKey||e.metaKey)&&(e.key==='z'||e.key==='Z'||e.key==='x'||e.key==='X'))){
+    const isDelKey=e.key==='Backspace'||e.key==='Delete'||e.key==='Escape'||
+       e.code==='Backspace'||e.code==='Delete'||e.code==='Escape'||
+       ((e.ctrlKey||e.metaKey)&&(e.key==='z'||e.key==='Z'||e.key==='x'||e.key==='X'||e.code==='KeyZ'||e.code==='KeyX'));
+    if(isDelKey){
+      clearImeGuard(e.target);
       st.deleting=true;
-      st.compData=''; st.compValue=''; st.strippedValue='';
+    } else if(e.key==='Alt'||e.code==='AltLeft'||e.code==='AltRight'){
+      if(st.compValue&&!st.deleting) scheduleCheck(e.target, true);
     } else if(e.key.length===1||e.key==='Process'||e.keyCode===229){
       st.deleting=false;
     }
@@ -4757,18 +4825,21 @@ function flushAllImeGuards(){
   document.addEventListener('beforeinput',e=>{
     if(!isImeTarget(e.target)) return;
     const it=e.inputType||'';
-    if(it.startsWith('delete')||it==='historyUndo'||it==='insertFromPaste'){
+    if((it.startsWith('delete')&&it!=='deleteCompositionText'&&it!=='deleteByComposition')||
+       it==='historyUndo'||it==='insertFromPaste'||it==='insertFromDrop'){
       const st=getSt(e.target);
+      clearImeGuard(e.target);
       st.deleting=true;
-      st.compData=''; st.compValue=''; st.strippedValue='';
     }
   },true);
   document.addEventListener('compositionstart',e=>{
     if(!isImeTarget(e.target)) return;
     lastImeTarget=e.target;
     const st=getSt(e.target);
+    clearImeGuard(e.target);
     st.composing=true;
     st.deleting=false;
+    st.lastCompAt=performance.now();
   },true);
   document.addEventListener('compositionupdate',e=>{
     if(!isImeTarget(e.target)) return;
@@ -4778,6 +4849,7 @@ function flushAllImeGuards(){
       st.composing=true;
       st.compData=e.data;
       st.deleting=false;
+      st.commitAt=0;
       st.lastCompAt=performance.now();
     }
   },true);
@@ -4786,20 +4858,46 @@ function flushAllImeGuards(){
     if(!isImeTarget(el)) return;
     lastImeTarget=el;
     const st=getSt(el);
-    const data=(typeof e.data==='string'&&e.data)?e.data:(e.isComposing?st.compData:'');
-    if((e.isComposing||st.composing)&&data&&(!st.compValue||el.value.length>=st.compValue.length)){
+    // IME 취소로 조합 글자만 사라진 input이면 기존 스냅샷을 덮어쓰지 않고 복구 점검
+    if(!st.deleting&&st.compValue&&el.value===st.strippedValue&&el.value!==st.compValue){
+      scheduleCheck(el, !e.isComposing);
+      return;
+    }
+    let data='';
+    if(typeof e.data==='string'){
+      data=e.data;
+    } else if(e.isComposing&&st.compData){
+      data=st.compData;
+    }
+    if((e.isComposing||st.composing)&&data){
       const pos=typeof el.selectionEnd==='number'?el.selectionEnd:el.value.length;
-      const start=pos-data.length;
-      if(start>=0&&el.value.slice(start,pos)===data){
+      let start=pos-data.length;
+      let end=pos;
+      if(start<0||el.value.slice(start,end)!==data){
+        if(el.value.slice(pos,pos+data.length)===data){
+          start=pos;
+          end=pos+data.length;
+        } else if(el.value.endsWith(data)){
+          start=el.value.length-data.length;
+          end=el.value.length;
+        } else {
+          start=-1;
+        }
+      }
+      if(start>=0){
         st.compData=data;
         st.compValue=el.value;
-        st.strippedValue=el.value.slice(0,start)+el.value.slice(pos);
-        st.selPos=pos;
+        st.strippedValue=el.value.slice(0,start)+el.value.slice(end);
+        st.selPos=end;
         st.deleting=false;
+        st.commitAt=0;
         st.lastCompAt=performance.now();
+        imeGuardedEls.add(el);
       }
-    } else if(!e.isComposing&&!st.deleting&&st.compValue&&el.value===st.compValue){
-      st.compData=''; st.compValue=''; st.strippedValue=''; st.composing=false;
+    } else if(!e.isComposing&&!st.composing){
+      if(st.compValue&&el.value!==st.strippedValue){
+        clearImeGuard(el);
+      }
     }
   },true);
   document.addEventListener('compositionend',e=>{
@@ -4807,25 +4905,37 @@ function flushAllImeGuards(){
     if(!isImeTarget(el)) return;
     const st=getSt(el);
     st.composing=false;
+    if(!st.deleting&&st.compValue&&el.value===st.strippedValue&&el.value!==st.compValue){
+      tryRestoreIme(el, true);
+      return;
+    }
     if(e.data&&el.value===st.compValue){
-      st.compData=''; st.compValue=''; st.strippedValue='';
-    } else {
-      scheduleCheck(el);
+      st.commitAt=performance.now();
+      if(!document.hasFocus()||document.hidden){
+        scheduleCheck(el, false);
+      }
+    } else if(!st.deleting&&st.compValue){
+      scheduleCheck(el, !e.data);
     }
   },true);
   document.addEventListener('focusout',e=>{
-    if(isImeTarget(e.target)) scheduleCheck(e.target);
+    if(isImeTarget(e.target)){
+      tryRestoreIme(e.target, false);
+      scheduleCheck(e.target, false);
+    }
   },true);
   window.addEventListener('blur',()=>{
-    const el=isImeTarget(document.activeElement)?document.activeElement:lastImeTarget;
-    if(el) scheduleCheck(el);
+    checkAllActive(false);
+  });
+  window.addEventListener('focus',()=>{
+    checkAllActive(true);
   });
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){
-      const el=isImeTarget(document.activeElement)?document.activeElement:lastImeTarget;
-      if(el) scheduleCheck(el);
-    }
+    checkAllActive(!document.hidden);
   });
+  document.addEventListener('pointerdown',()=>{
+    imeGuardedEls.forEach(el=>tryRestoreIme(el, true));
+  },true);
 })();
 // ── 영상촬영 모드 (CT / MRI) 로직 ──
 const IMG_PART_LABELS={
@@ -4847,7 +4957,7 @@ function imgClearInputEl(id){
   const el=document.getElementById(id);
   if(!el) return;
   el.value='';
-  if(typeof imeGuardMap!=='undefined') imeGuardMap.delete(el);
+  if(typeof clearImeGuard==='function') clearImeGuard(el);
   autoResize(el);
 }
 function showImgCapHint(msg){
@@ -5252,7 +5362,7 @@ function copyImgReferral(){
 }
 
 // ── GitHub 릴리즈 버전 확인 ──
-const APP_VERSION='8.2';
+const APP_VERSION='8.21';
 const GITHUB_RELEASES_URL='https://github.com/tardisdoctordalek-wq/tonghap-chart/releases';
 const GITHUB_LATEST_API='https://api.github.com/repos/tardisdoctordalek-wq/tonghap-chart/releases/latest';
 function parseVersionParts(v){
