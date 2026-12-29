@@ -48,9 +48,28 @@ func main() {
 	}
 
 	var (
-		wvMu sync.RWMutex
-		wv   webview2.WebView
+		wvMu               sync.RWMutex
+		wv                 webview2.WebView
+		alwaysOnTopMu      sync.RWMutex
+		alwaysOnTopEnabled bool
 	)
+
+	dispatchSync := func(cur webview2.WebView, fn func()) {
+		if cur == nil {
+			return
+		}
+		done := make(chan struct{})
+		cur.Dispatch(func() {
+			defer close(done)
+			fn()
+		})
+		select {
+		case <-done:
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+
+	winBackend := &Win32WindowBackend{}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -117,6 +136,10 @@ func main() {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
+		alwaysOnTopMu.Lock()
+		alwaysOnTopEnabled = req.Enabled
+		alwaysOnTopMu.Unlock()
+
 		wvMu.RLock()
 		cur := wv
 		wvMu.RUnlock()
@@ -151,6 +174,50 @@ func main() {
 	})
 
 	mux.HandleFunc("/api/cc-presets", handleCCPresetsAPI)
+
+	beforeHiworksSend := func(_ bool) {
+		wvMu.RLock()
+		cur := wv
+		wvMu.RUnlock()
+		alwaysOnTopMu.RLock()
+		topOn := alwaysOnTopEnabled
+		alwaysOnTopMu.RUnlock()
+		if cur != nil && topOn {
+			dispatchSync(cur, func() {
+				setWindowTopMost(uintptr(cur.Window()), false)
+			})
+		}
+	}
+
+	afterHiworksSend := func(pasteOnly bool) {
+		if pasteOnly {
+			// Safety mode: leave focus on Hiworks chat window so user can press Enter directly.
+			return
+		}
+		wvMu.RLock()
+		cur := wv
+		wvMu.RUnlock()
+		if cur == nil {
+			return
+		}
+		alwaysOnTopMu.RLock()
+		topOn := alwaysOnTopEnabled
+		alwaysOnTopMu.RUnlock()
+		var appHwnd uintptr
+		dispatchSync(cur, func() {
+			appHwnd = uintptr(cur.Window())
+			if topOn {
+				setWindowTopMost(appHwnd, true)
+			}
+		})
+		if appHwnd != 0 {
+			winBackend.ActivateWindow(uint64(appHwnd))
+		}
+	}
+
+	mux.HandleFunc("/api/hiworks/config", handleHiworksConfigAPI)
+	mux.HandleFunc("/api/hiworks/windows", makeHiworksWindowsHandler(winBackend))
+	mux.HandleFunc("/api/hiworks/send", makeHiworksSendHandler(winBackend, beforeHiworksSend, afterHiworksSend))
 
 	srv := &http.Server{Handler: mux}
 	go func() {
