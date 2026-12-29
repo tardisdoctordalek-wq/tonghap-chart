@@ -85,8 +85,8 @@ func noopSleep(time.Duration) {}
 
 func TestDefaultHiworksConfig(t *testing.T) {
 	cfg := DefaultHiworksConfig()
-	if !cfg.AutoOpenOnPlanCopy {
-		t.Fatalf("expected AutoOpenOnPlanCopy=true")
+	if cfg.AutoOpenOnPlanCopy {
+		t.Fatalf("expected AutoOpenOnPlanCopy=false")
 	}
 	if !cfg.SafetyModePasteOnly {
 		t.Fatalf("expected SafetyModePasteOnly=true")
@@ -130,7 +130,7 @@ func TestHiworksConfigAPIRoundTripBackupAndValidation(t *testing.T) {
 		t.Fatalf("unexpected initial GET: %+v", resp1)
 	}
 
-	// 2. POST with omitted booleans defaults them to true; out-of-range ints are clamped.
+	// 2. POST with omitted booleans keeps default values; out-of-range ints are clamped.
 	postBody := `{"config":{"input_box_bottom_offset_px":999,"send_delay_ms":10,"plan_rooms":[{"room_name":"xr방","keywords":"x-ray, xr"}]}}`
 	req2 := httptest.NewRequest(http.MethodPost, "/api/hiworks/config", bytes.NewBufferString(postBody))
 	rec2 := httptest.NewRecorder()
@@ -145,8 +145,11 @@ func TestHiworksConfigAPIRoundTripBackupAndValidation(t *testing.T) {
 	if err := json.Unmarshal(rec2.Body.Bytes(), &resp2); err != nil {
 		t.Fatalf("unmarshal POST: %v", err)
 	}
-	if !resp2.Config.AutoOpenOnPlanCopy || !resp2.Config.SafetyModePasteOnly || !resp2.Config.StrictProcessCheck {
-		t.Fatalf("omitted booleans should default to true: %+v", resp2.Config)
+	if resp2.Config.AutoOpenOnPlanCopy {
+		t.Fatalf("omitted auto_open_on_plan_copy should default to false: %+v", resp2.Config)
+	}
+	if !resp2.Config.SafetyModePasteOnly || !resp2.Config.StrictProcessCheck {
+		t.Fatalf("omitted safety/strict booleans should default to true: %+v", resp2.Config)
 	}
 	if resp2.Config.InputBoxBottomOffsetPx != 500 || resp2.Config.SendDelayMs != 50 {
 		t.Fatalf("expected clamped offset=500, delay=50, got %+v", resp2.Config)

@@ -58,7 +58,7 @@ type rawPlanRule struct {
 // DefaultHiworksConfig returns default Hiworks Plan transfer configuration.
 func DefaultHiworksConfig() HiworksConfig {
 	return HiworksConfig{
-		AutoOpenOnPlanCopy: true,
+		AutoOpenOnPlanCopy: false,
 		PlanRooms: []PlanRoomRule{
 			{
 				RoomName:     "xr방",

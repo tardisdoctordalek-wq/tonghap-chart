@@ -8,7 +8,7 @@
 <!--
 [261229 업데이트 - v8.3]
 - Windows 데스크톱 앱(.exe)에 하이웍스(Hiworks) PC 메신저 Plan 다중 채팅방 전송 기능 통합 (hiworks-helper 기능 이식)
-  · '치료플랜 복사' 시 복사 완료와 함께 하이웍스 Plan 전송 확인 팝업 자동 열기 (설정에서 On/Off 가능, 수동 '💬 하이웍스 전송' 버튼 병행 제공)
+  · '치료플랜 복사'는 클립보드 복사만 수행하며, 옆의 '💬 하이웍스 전송' 버튼으로 Plan 전송 확인 팝업 열기 (복사 시 팝업 자동 열기는 설정에서 기본 비활성화, 필요 시 On 전환 가능)
   · 키워드 기반 채팅방 자동 체크 (초기 기본 3개 방: xr방, 진료실, 입퇴원방) 및 '매칭만 / 전체 / 해제 / 창 새로고침' 빠른 조작
   · 실시간 창 상태 표시(🟢 열림 / 🟡 최소화 / 🔴 미열림-건너뜀), 안전모드(붙여넣기만, Enter 직접 입력) ↔ 즉시전송(바로 Enter) 원클릭 토글 지원
   · 상단 '💬 하이웍스 설정' 모달(2개 탭): Plan 전송 규칙 편집·추가·삭제·항상 선택·예시 Plan 테스트 + 열린 창 스캐너 및 안전/연결 옵션
@@ -566,7 +566,7 @@
     <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.29 v8.3 (최신)</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가 (데스크톱 앱 전용)</li>
-      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">하이웍스(Hiworks) PC 메신저 Plan 다중 전송 통합 — '치료플랜 복사' 시 키워드 자동 체크 전송 팝업이 열리며, 기본 3개 채팅방(xr방·진료실·입퇴원방)을 자유롭게 편집·추가·삭제 가능</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">하이웍스(Hiworks) PC 메신저 Plan 다중 전송 통합 — '치료플랜 복사'는 클립보드 복사만 수행하고, '💬 하이웍스 전송' 버튼으로 키워드 자동 체크 전송 팝업을 열도록 구성(복사 시 자동 열기는 설정에서 기본 비활성화). 기본 3개 채팅방(xr방·진료실·입퇴원방) 자유 편집·추가·삭제 가능</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">안전모드(붙여넣기만, Enter 직접 입력) ↔ 즉시전송(바로 Enter) 원클릭 토글, 2중 포커스 검증, 열린 창 스캐너, hiworks-config.json 로컬 저장(환자 정보 미저장) 지원</li>
     </ul>
     <div style="height:10px;"></div>
@@ -5690,7 +5690,7 @@ const HW_SAMPLE_PLAN_TEXT=`Plan ==========
 *2차 치료는 오후 4시 40분에 진행 예정`;
 const HW_GENERIC_MAIN_TITLES=new Set(['하이웍스','하이웍스 메신저','hiworks','hiworks messenger']);
 let hiworksConfig={
-  auto_open_on_plan_copy:true,
+  auto_open_on_plan_copy:false,
   plan_rooms:[
     {room_name:'xr방',keywords:['x-ray','xr','촬영','CT','MRI'],always_select:false,enabled:true},
     {room_name:'진료실',keywords:['액팅','침','부항','약침','추나'],always_select:false,enabled:true},
