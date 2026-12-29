@@ -85,9 +85,6 @@ func noopSleep(time.Duration) {}
 
 func TestDefaultHiworksConfig(t *testing.T) {
 	cfg := DefaultHiworksConfig()
-	if cfg.AutoOpenOnPlanCopy {
-		t.Fatalf("expected AutoOpenOnPlanCopy=false")
-	}
 	if !cfg.SafetyModePasteOnly {
 		t.Fatalf("expected SafetyModePasteOnly=true")
 	}
@@ -144,9 +141,6 @@ func TestHiworksConfigAPIRoundTripBackupAndValidation(t *testing.T) {
 	}
 	if err := json.Unmarshal(rec2.Body.Bytes(), &resp2); err != nil {
 		t.Fatalf("unmarshal POST: %v", err)
-	}
-	if resp2.Config.AutoOpenOnPlanCopy {
-		t.Fatalf("omitted auto_open_on_plan_copy should default to false: %+v", resp2.Config)
 	}
 	if !resp2.Config.SafetyModePasteOnly || !resp2.Config.StrictProcessCheck {
 		t.Fatalf("omitted safety/strict booleans should default to true: %+v", resp2.Config)

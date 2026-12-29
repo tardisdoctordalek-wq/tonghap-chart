@@ -27,7 +27,6 @@ type PlanRoomRule struct {
 
 // HiworksConfig stores local non-PHI settings for Hiworks Plan transfer.
 type HiworksConfig struct {
-	AutoOpenOnPlanCopy        bool           `json:"auto_open_on_plan_copy"`
 	PlanRooms                 []PlanRoomRule `json:"plan_rooms"`
 	HiworksProcessKeywords    []string       `json:"hiworks_process_keywords"`
 	StrictProcessCheck        bool           `json:"strict_process_check"`
@@ -38,7 +37,6 @@ type HiworksConfig struct {
 }
 
 type rawHiworksConfig struct {
-	AutoOpenOnPlanCopy        *bool          `json:"auto_open_on_plan_copy"`
 	PlanRooms                 *[]rawPlanRule `json:"plan_rooms"`
 	HiworksProcessKeywords    *[]string      `json:"hiworks_process_keywords"`
 	StrictProcessCheck        *bool          `json:"strict_process_check"`
@@ -58,7 +56,6 @@ type rawPlanRule struct {
 // DefaultHiworksConfig returns default Hiworks Plan transfer configuration.
 func DefaultHiworksConfig() HiworksConfig {
 	return HiworksConfig{
-		AutoOpenOnPlanCopy: false,
 		PlanRooms: []PlanRoomRule{
 			{
 				RoomName:     "xr방",
@@ -146,9 +143,6 @@ func decodeAndNormalizeHiworksConfig(raw []byte) (HiworksConfig, error) {
 	}
 
 	cfg := DefaultHiworksConfig()
-	if rc.AutoOpenOnPlanCopy != nil {
-		cfg.AutoOpenOnPlanCopy = *rc.AutoOpenOnPlanCopy
-	}
 	if rc.StrictProcessCheck != nil {
 		cfg.StrictProcessCheck = *rc.StrictProcessCheck
 	}
