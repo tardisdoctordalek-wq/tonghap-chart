@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
-	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -53,14 +52,15 @@ var (
 )
 
 func openExternalURL(rawURL string) error {
-	if !strings.HasPrefix(rawURL, "https://github.com/tardisdoctordalek-wq/tonghap-chart/") {
-		return errors.New("disallowed url")
+	safeURL, err := validateAllowedExternalURL(rawURL)
+	if err != nil {
+		return err
 	}
 	verbPtr, err := syscall.UTF16PtrFromString("open")
 	if err != nil {
 		return err
 	}
-	urlPtr, err := syscall.UTF16PtrFromString(rawURL)
+	urlPtr, err := syscall.UTF16PtrFromString(safeURL)
 	if err != nil {
 		return err
 	}
@@ -231,6 +231,11 @@ func setClipboardTable(rtf, htmlFrag, plain string) error {
 
 // setClipboardText puts UTF-16 text on the Windows clipboard.
 func setClipboardText(plain string) error {
+	u16Bytes, err := utf16NullBytes(plain)
+	if err != nil {
+		return err
+	}
+
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
@@ -243,9 +248,21 @@ func setClipboardText(plain string) error {
 		return fmt.Errorf("EmptyClipboard failed: %w", err)
 	}
 
-	u16Bytes, err := utf16NullBytes(plain)
-	if err != nil {
+	return putClipboardBytes(cfUnicodeText, u16Bytes)
+}
+
+// clearClipboard empties the Windows clipboard.
+func clearClipboard() error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	if err := openClipboardWithRetry(); err != nil {
 		return err
 	}
-	return putClipboardBytes(cfUnicodeText, u16Bytes)
+	defer procCloseClipboard.Call()
+
+	if r, _, err := procEmptyClipboard.Call(); r == 0 {
+		return fmt.Errorf("EmptyClipboard failed: %w", err)
+	}
+	return nil
 }

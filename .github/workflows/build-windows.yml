@@ -36,6 +36,7 @@ jobs:
       - name: Prepare embedded chart HTML
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $latestHtml = Get-ChildItem -Path . -Filter "*통합차트.html" | Sort-Object Name | Select-Object -Last 1
           if (-not $latestHtml) {
             throw "통합차트 HTML 파일을 찾을 수 없습니다."
@@ -44,10 +45,10 @@ jobs:
           $exeName = "$baseName.exe"
           Copy-Item -Path $latestHtml.FullName -Destination "desktop/chart.html" -Force
           $htmlText = Get-Content -Path $latestHtml.FullName -Raw -Encoding UTF8
-          $appVer = "7.7"
-          if ($htmlText -match "APP_VERSION\s*=\s*'([^']+)'") {
-            $appVer = $Matches[1]
+          if ($htmlText -notmatch "APP_VERSION\s*=\s*'([^']+)'") {
+            throw "HTML에서 APP_VERSION을 추출할 수 없습니다: $($latestHtml.Name)"
           }
+          $appVer = $Matches[1]
           Write-Host "Embedding $($latestHtml.Name) (v$appVer) -> $exeName"
           "HTML_FILE=$($latestHtml.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "EXE_NAME=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -61,8 +62,11 @@ jobs:
           CGO_ENABLED: '0'
           GOOS: windows
           GOARCH: amd64
+          APP_VER: ${{ steps.prep.outputs.APP_VER }}
+          EXE_NAME: ${{ steps.prep.outputs.EXE_NAME }}
         run: |
-          $parts = @("${{ steps.prep.outputs.APP_VER }}".Split('.'))
+          $ErrorActionPreference = 'Stop'
+          $parts = @($env:APP_VER.Split('.'))
           if ($parts.Count -eq 2 -and $parts[1].Length -eq 2) {
             $ver4 = "$($parts[0]).$([int]$parts[1].Substring(0,1)).$([int]$parts[1].Substring(1,1)).0"
           } else {
@@ -73,8 +77,10 @@ jobs:
           go get github.com/jchv/go-webview2@latest
           go mod tidy
           go vet ./...
-          go build -trimpath -ldflags "-H=windowsgui -s -w" -o "..\${{ steps.prep.outputs.EXE_NAME }}" .
-          Get-Item "..\${{ steps.prep.outputs.EXE_NAME }}" | Select-Object Name, Length
+          go test -v ./...
+          $outPath = Join-Path ".." $env:EXE_NAME
+          go build -trimpath -ldflags "-H=windowsgui -s -w" -o $outPath .
+          Get-Item $outPath | Select-Object Name, Length
 
       - name: Upload Windows executable artifact
         uses: actions/upload-artifact@v4
@@ -91,6 +97,7 @@ jobs:
           TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
           EXE_NAME: ${{ steps.prep.outputs.EXE_NAME }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $tag = $env:TAG
           $exe = $env:EXE_NAME
           Write-Host "Uploading $exe to release $tag"

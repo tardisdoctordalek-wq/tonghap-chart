@@ -23,10 +23,18 @@ jobs:
           ref: ${{ github.event.inputs.tag || github.event.release.tag_name }}
 
       - name: Upload latest chart HTML to release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
         run: |
-          HTML_FILE=$(ls -1 *"통합차트.html" | sort | tail -n 1)
+          set -euo pipefail
+          shopt -s nullglob
+          files=(*"통합차트.html")
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::통합차트 HTML 파일을 찾을 수 없습니다."
+            exit 1
+          fi
+          HTML_FILE=$(printf '%s\n' "${files[@]}" | sort | tail -n 1)
           echo "Uploading: $HTML_FILE to release $TAG"
           gh release upload "$TAG" "${HTML_FILE}#${HTML_FILE}" --clobber

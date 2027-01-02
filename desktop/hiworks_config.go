@@ -227,37 +227,7 @@ func saveHiworksConfigFile(path string, cfg HiworksConfig) error {
 		return err
 	}
 	formatted = append(formatted, '\n')
-
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-
-	// Best-effort backup of previous valid file.
-	if prev, err := os.ReadFile(path); err == nil && json.Valid(bytes.TrimSpace(prev)) {
-		_ = os.WriteFile(path+".bak", prev, 0o644)
-	}
-
-	tmpPath := path + ".tmp"
-	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(formatted); err != nil {
-		_ = f.Close()
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	return os.Rename(tmpPath, path)
+	return writeFileAtomicWithBackup(path, formatted)
 }
 
 func loadCurrentHiworksConfig() HiworksConfig {
@@ -299,8 +269,14 @@ func handleHiworksConfigAPI(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(resp)
 
 	case http.MethodPost:
-		body, err := io.ReadAll(io.LimitReader(r.Body, 512*1024))
+		r.Body = http.MaxBytesReader(w, r.Body, 512*1024)
+		body, err := io.ReadAll(r.Body)
 		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+				return
+			}
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}

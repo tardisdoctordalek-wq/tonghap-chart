@@ -5,11 +5,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -38,13 +40,38 @@ func startLocalListener() (net.Listener, error) {
 	return net.Listen("tcp", "127.0.0.1:0")
 }
 
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, limitBytes int64, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limitBytes)
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return false
+		}
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
 func main() {
 	enableDpiAwareness()
+
+	apiToken, err := generateAPIToken()
+	if err != nil {
+		showErrorBox("통합차트 실행 오류", "보안 토큰을 생성할 수 없습니다:\n"+err.Error())
+		return
+	}
 
 	ln, err := startLocalListener()
 	if err != nil {
 		showErrorBox("통합차트 실행 오류", "로컬 서버를 시작할 수 없습니다:\n"+err.Error())
 		return
+	}
+
+	expectedOrigin := "http://" + ln.Addr().String()
+	wrapAPI := func(h http.HandlerFunc) http.Handler {
+		return withAPISecurity(apiToken, expectedOrigin, h)
 	}
 
 	var (
@@ -82,7 +109,7 @@ func main() {
 		_, _ = w.Write(embeddedChartHTML)
 	})
 
-	mux.HandleFunc("/api/copy-rtf", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/api/copy-rtf", wrapAPI(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -92,8 +119,7 @@ func main() {
 			HTML  string `json:"html"`
 			Plain string `json:"plain"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "bad request", http.StatusBadRequest)
+		if !decodeJSONBody(w, r, 2*1024*1024, &req) {
 			return
 		}
 		if err := setClipboardTable(req.RTF, req.HTML, req.Plain); err != nil {
@@ -102,9 +128,9 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"ok":true}`))
-	})
+	}))
 
-	mux.HandleFunc("/api/copy-text", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/api/copy-text", wrapAPI(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -112,8 +138,7 @@ func main() {
 		var req struct {
 			Plain string `json:"plain"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "bad request", http.StatusBadRequest)
+		if !decodeJSONBody(w, r, 2*1024*1024, &req) {
 			return
 		}
 		if err := setClipboardText(req.Plain); err != nil {
@@ -122,9 +147,9 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"ok":true}`))
-	})
+	}))
 
-	mux.HandleFunc("/api/always-on-top", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/api/always-on-top", wrapAPI(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -132,8 +157,7 @@ func main() {
 		var req struct {
 			Enabled bool `json:"enabled"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "bad request", http.StatusBadRequest)
+		if !decodeJSONBody(w, r, 64*1024, &req) {
 			return
 		}
 		alwaysOnTopMu.Lock()
@@ -142,18 +166,18 @@ func main() {
 
 		wvMu.RLock()
 		cur := wv
-		wvMu.RUnlock()
 		if cur != nil {
 			enabled := req.Enabled
 			cur.Dispatch(func() {
 				setWindowTopMost(uintptr(cur.Window()), enabled)
 			})
 		}
+		wvMu.RUnlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"ok":true}`))
-	})
+	}))
 
-	mux.HandleFunc("/api/open-url", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/api/open-url", wrapAPI(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -161,8 +185,7 @@ func main() {
 		var req struct {
 			URL string `json:"url"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "bad request", http.StatusBadRequest)
+		if !decodeJSONBody(w, r, 64*1024, &req) {
 			return
 		}
 		if err := openExternalURL(req.URL); err != nil {
@@ -171,9 +194,9 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"ok":true}`))
-	})
+	}))
 
-	mux.HandleFunc("/api/cc-presets", handleCCPresetsAPI)
+	mux.Handle("/api/cc-presets", wrapAPI(handleCCPresetsAPI))
 
 	beforeHiworksSend := func(_ bool) {
 		wvMu.RLock()
@@ -189,8 +212,8 @@ func main() {
 		}
 	}
 
-	afterHiworksSend := func(pasteOnly bool) {
-		if pasteOnly {
+	afterHiworksSend := func(pasteOnly bool, anyActivated bool) {
+		if pasteOnly && anyActivated {
 			// Safety mode: leave focus on Hiworks chat window so user can press Enter directly.
 			return
 		}
@@ -210,24 +233,35 @@ func main() {
 				setWindowTopMost(appHwnd, true)
 			}
 		})
-		if appHwnd != 0 {
+		if !pasteOnly && appHwnd != 0 {
 			winBackend.ActivateWindow(uint64(appHwnd))
 		}
 	}
 
-	mux.HandleFunc("/api/hiworks/config", handleHiworksConfigAPI)
-	mux.HandleFunc("/api/hiworks/windows", makeHiworksWindowsHandler(winBackend))
-	mux.HandleFunc("/api/hiworks/send", makeHiworksSendHandler(winBackend, beforeHiworksSend, afterHiworksSend))
+	mux.Handle("/api/hiworks/config", wrapAPI(handleHiworksConfigAPI))
+	mux.Handle("/api/hiworks/windows", wrapAPI(makeHiworksWindowsHandler(winBackend)))
+	mux.Handle("/api/hiworks/send", wrapAPI(makeHiworksSendHandler(winBackend, beforeHiworksSend, afterHiworksSend)))
 
-	srv := &http.Server{Handler: mux}
+	srv := &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 	go func() {
 		_ = srv.Serve(ln)
 	}()
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(ctx)
-	}()
+
+	var shutdownOnce sync.Once
+	shutdownServer := func() {
+		shutdownOnce.Do(func() {
+			wvMu.Lock()
+			wv = nil
+			wvMu.Unlock()
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_ = srv.Shutdown(ctx)
+		})
+	}
+	defer shutdownServer()
 
 	dataPath := ""
 	if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
@@ -254,13 +288,17 @@ func main() {
 		)
 		return
 	}
-	defer w.Destroy()
+	defer func() {
+		shutdownServer()
+		w.Destroy()
+	}()
 
 	wvMu.Lock()
 	wv = w
 	wvMu.Unlock()
 
-	w.Init("window.__TONGHAP_DESKTOP__=true;")
-	w.Navigate("http://" + ln.Addr().String() + "/")
+	w.Init("window.__TONGHAP_DESKTOP__=true;window.__TONGHAP_TOKEN__=" + strconv.Quote(apiToken) + ";")
+	w.Navigate(expectedOrigin + "/")
 	w.Run()
+	shutdownServer()
 }

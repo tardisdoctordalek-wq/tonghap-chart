@@ -105,4 +105,31 @@ func TestCCPresetsAPIRoundTripAndBackupRecovery(t *testing.T) {
 	if rec4.Code != http.StatusOK {
 		t.Fatalf("expected 200 via .bak recovery, got %d", rec4.Code)
 	}
+
+	// 7. Non-object JSON primary file (e.g. array) -> recovers from .bak instead of serving invalid shape.
+	if err := os.WriteFile(target, []byte("[]"), 0o644); err != nil {
+		t.Fatalf("array primary write: %v", err)
+	}
+	data, exists, err := loadCCPresetsFile(target)
+	if err != nil || !exists || len(data) == 0 || data[0] != '{' {
+		t.Fatalf("expected .bak object recovery for non-object primary, got exists=%v err=%v data=%q", exists, err, string(data))
+	}
+}
+
+func TestCCPresetsAPIIOErrorReturns500(t *testing.T) {
+	tmpDir := t.TempDir()
+	// Point target path to a directory so atomic rename onto target fails with an I/O error.
+	dirTarget := filepath.Join(tmpDir, "target-is-dir")
+	if err := os.MkdirAll(dirTarget, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	ccPresetsPathOverride = dirTarget
+	defer func() { ccPresetsPathOverride = "" }()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/cc-presets", bytes.NewBufferString(`{"data":{"version":1}}`))
+	rec := httptest.NewRecorder()
+	handleCCPresetsAPI(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 on I/O save error, got %d (%s)", rec.Code, rec.Body.String())
+	}
 }

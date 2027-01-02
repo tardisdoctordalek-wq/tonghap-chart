@@ -2,12 +2,15 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 var (
@@ -51,12 +54,14 @@ type WindowBackend interface {
 	ListWindows() []WindowInfo
 	GetForegroundWindow() *WindowInfo
 	ActivateWindow(hwnd uint64) bool
-	ClickPoint(x, y int)
-	SendCtrlV()
-	SendEnter()
+	ClickPoint(x, y int) bool
+	SendCtrlV() bool
+	SendEnter() bool
 	MinimizeWindow(hwnd uint64)
 	GetClipboardText() string
 	SetClipboardText(text string) error
+	ClearClipboard() error
+	WaitModifiersReleased(timeout time.Duration)
 }
 
 func normalizeRoomTitle(title string) string {
@@ -71,13 +76,53 @@ func normalizeRoomTitle(title string) string {
 	return cleaned
 }
 
+func isRoomBoundaryRune(r rune) bool {
+	if unicode.IsSpace(r) {
+		return true
+	}
+	switch r {
+	case '-', '[', ']', '(', ')', '{', '}', ':', '/', '\\', '|', '_', ',', '·', '•':
+		return true
+	}
+	return false
+}
+
+// containsRoomWithBoundary matches normRoom inside normTitle only on exact match
+// or when normRoom begins at start-of-string, whitespace, or a delimiter.
+func containsRoomWithBoundary(normTitle, normRoom string) bool {
+	if normTitle == "" || normRoom == "" {
+		return false
+	}
+	if normTitle == normRoom {
+		return true
+	}
+	offset := 0
+	for offset <= len(normTitle)-len(normRoom) {
+		idx := strings.Index(normTitle[offset:], normRoom)
+		if idx < 0 {
+			return false
+		}
+		matchStart := offset + idx
+		if matchStart == 0 {
+			return true
+		}
+		prev, _ := utf8.DecodeLastRuneInString(normTitle[:matchStart])
+		if isRoomBoundaryRune(prev) {
+			return true
+		}
+		_, size := utf8.DecodeRuneInString(normTitle[matchStart:])
+		if size <= 0 {
+			size = 1
+		}
+		offset = matchStart + size
+	}
+	return false
+}
+
 func titleMatchesRoom(windowTitle, roomName string) bool {
 	normRoom := strings.ToLower(normalizeRoomTitle(roomName))
 	normTitle := strings.ToLower(normalizeRoomTitle(windowTitle))
-	if normRoom == "" || normTitle == "" {
-		return false
-	}
-	return normTitle == normRoom || strings.Contains(normTitle, normRoom)
+	return containsRoomWithBoundary(normTitle, normRoom)
 }
 
 // HiworksSender locates open Hiworks chat windows and sends messages with dual focus verification.
@@ -172,7 +217,7 @@ func (s *HiworksSender) FindChatWindow(roomName string, windows []WindowInfo) *W
 		if genericMainTitles[normTitle] && !genericMainTitles[target] {
 			continue
 		}
-		if strings.Contains(normTitle, target) {
+		if containsRoomWithBoundary(normTitle, target) {
 			subMatches = append(subMatches, w)
 		}
 	}
@@ -223,8 +268,56 @@ func (s *HiworksSender) computeInputPoint(rect WindowRect) (int, int) {
 	return x, y
 }
 
+type clipboardGuard struct {
+	backend  WindowBackend
+	touched  bool
+	previous string
+}
+
+func (g *clipboardGuard) beforeWrite() {
+	if g == nil || g.backend == nil || g.touched {
+		return
+	}
+	g.previous = g.backend.GetClipboardText()
+	g.touched = true
+}
+
+func (g *clipboardGuard) restore() {
+	if g == nil || g.backend == nil || !g.touched {
+		return
+	}
+	if g.previous != "" {
+		_ = g.backend.SetClipboardText(g.previous)
+		return
+	}
+	_ = g.backend.ClearClipboard()
+}
+
+func normalizedRoomKey(roomName string) string {
+	key := strings.ToLower(normalizeRoomTitle(roomName))
+	if key == "" {
+		return strings.ToLower(strings.TrimSpace(roomName))
+	}
+	return key
+}
+
 // SendToRoom safely pastes (and optionally sends via Enter) a message into a single chat room.
 func (s *HiworksSender) SendToRoom(roomName, message string, safetyModeOverride *bool, restoreClipboard bool) SendResult {
+	var guard *clipboardGuard
+	if restoreClipboard && s.Backend != nil {
+		guard = &clipboardGuard{backend: s.Backend}
+		defer guard.restore()
+	}
+	return s.sendToRoomInternal(roomName, nil, message, safetyModeOverride, guard)
+}
+
+func (s *HiworksSender) sendToRoomInternal(
+	roomName string,
+	preResolvedTarget *WindowInfo,
+	message string,
+	safetyModeOverride *bool,
+	clipGuard *clipboardGuard,
+) SendResult {
 	if s.Backend == nil {
 		return SendResult{
 			RoomName: roomName,
@@ -234,7 +327,10 @@ func (s *HiworksSender) SendToRoom(roomName, message string, safetyModeOverride 
 		}
 	}
 
-	target := s.FindChatWindow(roomName, nil)
+	target := preResolvedTarget
+	if target == nil {
+		target = s.FindChatWindow(roomName, nil)
+	}
 	if target == nil {
 		return SendResult{
 			RoomName: roomName,
@@ -250,15 +346,7 @@ func (s *HiworksSender) SendToRoom(roomName, message string, safetyModeOverride 
 		pasteOnly = *safetyModeOverride
 	}
 
-	previousClipboard := ""
-	if restoreClipboard {
-		previousClipboard = s.Backend.GetClipboardText()
-		defer func() {
-			if previousClipboard != "" {
-				_ = s.Backend.SetClipboardText(previousClipboard)
-			}
-		}()
-	}
+	s.Backend.WaitModifiersReleased(300 * time.Millisecond)
 
 	if !s.Backend.ActivateWindow(target.HWND) {
 		return SendResult{
@@ -271,7 +359,7 @@ func (s *HiworksSender) SendToRoom(roomName, message string, safetyModeOverride 
 
 	s.sleep(150 * time.Millisecond)
 
-	// 1st focus verification: right before click & paste.
+	// 1st focus verification: right before click.
 	fgBeforePaste := s.verifyForeground(*target, roomName)
 	if fgBeforePaste == nil {
 		return SendResult{
@@ -282,11 +370,28 @@ func (s *HiworksSender) SendToRoom(roomName, message string, safetyModeOverride 
 		}
 	}
 
+	if fgBeforePaste.Rect.Right <= fgBeforePaste.Rect.Left || fgBeforePaste.Rect.Bottom <= fgBeforePaste.Rect.Top {
+		return SendResult{
+			RoomName: roomName,
+			Success:  false,
+			Status:   "error",
+			Detail:   "채팅방 창 좌표(크기)를 확인할 수 없습니다.",
+		}
+	}
+
 	clickX, clickY := s.computeInputPoint(fgBeforePaste.Rect)
-	s.Backend.ClickPoint(clickX, clickY)
+	if !s.Backend.ClickPoint(clickX, clickY) {
+		return SendResult{
+			RoomName: roomName,
+			Success:  false,
+			Status:   "error",
+			Detail:   "입력 전송이 차단되었습니다. 하이웍스가 관리자 권한으로 실행 중인지 확인해 주세요.",
+		}
+	}
 	s.sleep(50 * time.Millisecond)
 
 	winMessage := strings.ReplaceAll(strings.ReplaceAll(message, "\r\n", "\n"), "\n", "\r\n")
+	clipGuard.beforeWrite()
 	if err := s.Backend.SetClipboardText(winMessage); err != nil {
 		return SendResult{
 			RoomName: roomName,
@@ -296,8 +401,25 @@ func (s *HiworksSender) SendToRoom(roomName, message string, safetyModeOverride 
 		}
 	}
 
-	s.Backend.SendCtrlV()
-	s.sleep(120 * time.Millisecond)
+	// Pre-paste focus re-verification after clicking the input box.
+	if s.verifyForeground(*target, roomName) == nil {
+		return SendResult{
+			RoomName: roomName,
+			Success:  false,
+			Status:   "verification_failed",
+			Detail:   "붙여넣기 직전 포커스가 변경되어 오발송 방지를 위해 중단했습니다.",
+		}
+	}
+
+	if !s.Backend.SendCtrlV() {
+		return SendResult{
+			RoomName: roomName,
+			Success:  false,
+			Status:   "error",
+			Detail:   "입력 전송이 차단되었습니다. 하이웍스가 관리자 권한으로 실행 중인지 확인해 주세요.",
+		}
+	}
+	s.sleep(250 * time.Millisecond)
 
 	if pasteOnly {
 		return SendResult{
@@ -308,7 +430,7 @@ func (s *HiworksSender) SendToRoom(roomName, message string, safetyModeOverride 
 		}
 	}
 
-	// 2nd focus verification: right before Enter.
+	// Pre-Enter focus verification: right before Enter.
 	fgBeforeEnter := s.verifyForeground(*target, roomName)
 	if fgBeforeEnter == nil {
 		return SendResult{
@@ -319,7 +441,14 @@ func (s *HiworksSender) SendToRoom(roomName, message string, safetyModeOverride 
 		}
 	}
 
-	s.Backend.SendEnter()
+	if !s.Backend.SendEnter() {
+		return SendResult{
+			RoomName: roomName,
+			Success:  false,
+			Status:   "error",
+			Detail:   "입력 전송이 차단되었습니다. 하이웍스가 관리자 권한으로 실행 중인지 확인해 주세요.",
+		}
+	}
 	delay := time.Duration(s.Config.SendDelayMs) * time.Millisecond
 	if delay < 50*time.Millisecond {
 		delay = 50 * time.Millisecond
@@ -345,18 +474,47 @@ func (s *HiworksSender) SendToMultipleRooms(roomNames []string, message string, 
 		return results
 	}
 
-	previousClipboard := ""
+	var clipGuard *clipboardGuard
 	if s.Backend != nil {
-		previousClipboard = s.Backend.GetClipboardText()
-		defer func() {
-			if previousClipboard != "" {
-				_ = s.Backend.SetClipboardText(previousClipboard)
-			}
-		}()
+		clipGuard = &clipboardGuard{backend: s.Backend}
+		defer clipGuard.restore()
 	}
 
-	for _, roomName := range roomNames {
-		res := s.SendToRoom(roomName, message, safetyModeOverride, false)
+	seenRooms := make(map[string]bool, len(roomNames))
+	seenHWNDs := make(map[uint64]bool, len(roomNames))
+
+	for _, rawRoom := range roomNames {
+		roomName := strings.TrimSpace(rawRoom)
+		if roomName == "" {
+			continue
+		}
+		roomKey := normalizedRoomKey(roomName)
+		if seenRooms[roomKey] {
+			continue
+		}
+		seenRooms[roomKey] = true
+
+		if s.Backend == nil {
+			results = append(results, s.sendToRoomInternal(roomName, nil, message, safetyModeOverride, nil))
+			continue
+		}
+
+		target := s.FindChatWindow(roomName, nil)
+		if target == nil {
+			results = append(results, SendResult{
+				RoomName: roomName,
+				Success:  false,
+				Status:   "window_not_found",
+				Detail:   "열려 있는 하이웍스 채팅방 창을 찾을 수 없습니다.",
+			})
+			continue
+		}
+		if seenHWNDs[target.HWND] {
+			continue
+		}
+		seenHWNDs[target.HWND] = true
+
+		res := s.sendToRoomInternal(roomName, target, message, safetyModeOverride, clipGuard)
 		results = append(results, res)
 		if res.Status == "verification_failed" {
 			break
@@ -394,7 +552,7 @@ func makeHiworksWindowsHandler(backend WindowBackend) http.HandlerFunc {
 func makeHiworksSendHandler(
 	backend WindowBackend,
 	beforeSend func(pasteOnly bool),
-	afterSend func(pasteOnly bool),
+	afterSend func(pasteOnly bool, anyActivated bool),
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -402,21 +560,35 @@ func makeHiworksSendHandler(
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, 512*1024)
 		var req struct {
 			Rooms              []string `json:"rooms"`
 			Message            string   `json:"message"`
 			SafetyModeOverride *bool    `json:"safety_mode_override"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+				return
+			}
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
 
 		cleanedRooms := make([]string, 0, len(req.Rooms))
+		seenRooms := make(map[string]bool, len(req.Rooms))
 		for _, room := range req.Rooms {
-			if cr := strings.TrimSpace(room); cr != "" {
-				cleanedRooms = append(cleanedRooms, cr)
+			cr := strings.TrimSpace(room)
+			if cr == "" {
+				continue
 			}
+			key := normalizedRoomKey(cr)
+			if seenRooms[key] {
+				continue
+			}
+			seenRooms[key] = true
+			cleanedRooms = append(cleanedRooms, cr)
 		}
 		if len(cleanedRooms) == 0 {
 			http.Error(w, "전송할 채팅방을 1개 이상 선택해 주세요.", http.StatusBadRequest)
@@ -439,10 +611,20 @@ func makeHiworksSendHandler(
 		if beforeSend != nil {
 			beforeSend(pasteOnly)
 		}
+		anyActivated := false
+		defer func() {
+			if afterSend != nil {
+				afterSend(pasteOnly, anyActivated)
+			}
+		}()
+
 		sender := &HiworksSender{Config: cfg, Backend: backend}
 		results := sender.SendToMultipleRooms(cleanedRooms, req.Message, req.SafetyModeOverride)
-		if afterSend != nil {
-			afterSend(pasteOnly)
+		for _, res := range results {
+			if res.Status != "window_not_found" {
+				anyActivated = true
+				break
+			}
 		}
 
 		resp := struct {

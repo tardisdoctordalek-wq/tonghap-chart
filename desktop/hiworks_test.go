@@ -12,18 +12,24 @@ import (
 )
 
 type mockWindowBackend struct {
-	windows       []WindowInfo
-	fg            *WindowInfo
-	fgSequence    []*WindowInfo
-	fgCallCount   int
-	clipboard     string
-	activateOK    bool
-	activated     []uint64
-	clicks        [][2]int
-	ctrlVCount    int
-	enterCount    int
-	minimized     []uint64
-	setClipEvents []string
+	windows            []WindowInfo
+	fg                 *WindowInfo
+	fgSequence         []*WindowInfo
+	fgCallCount        int
+	clipboard          string
+	activateOK         bool
+	failClick          bool
+	failCtrlV          bool
+	failEnter          bool
+	activated          []uint64
+	clicks             [][2]int
+	ctrlVCount         int
+	enterCount         int
+	minimized          []uint64
+	getClipCount       int
+	setClipEvents      []string
+	clearClipCount     int
+	waitModifiersCount int
 }
 
 func (m *mockWindowBackend) ListWindows() []WindowInfo {
@@ -55,16 +61,25 @@ func (m *mockWindowBackend) ActivateWindow(hwnd uint64) bool {
 	return true
 }
 
-func (m *mockWindowBackend) ClickPoint(x, y int) {
+func (m *mockWindowBackend) ClickPoint(x, y int) bool {
 	m.clicks = append(m.clicks, [2]int{x, y})
+	return !m.failClick
 }
 
-func (m *mockWindowBackend) SendCtrlV() {
+func (m *mockWindowBackend) SendCtrlV() bool {
+	if m.failCtrlV {
+		return false
+	}
 	m.ctrlVCount++
+	return true
 }
 
-func (m *mockWindowBackend) SendEnter() {
+func (m *mockWindowBackend) SendEnter() bool {
+	if m.failEnter {
+		return false
+	}
 	m.enterCount++
+	return true
 }
 
 func (m *mockWindowBackend) MinimizeWindow(hwnd uint64) {
@@ -72,6 +87,7 @@ func (m *mockWindowBackend) MinimizeWindow(hwnd uint64) {
 }
 
 func (m *mockWindowBackend) GetClipboardText() string {
+	m.getClipCount++
 	return m.clipboard
 }
 
@@ -79,6 +95,16 @@ func (m *mockWindowBackend) SetClipboardText(text string) error {
 	m.clipboard = text
 	m.setClipEvents = append(m.setClipEvents, text)
 	return nil
+}
+
+func (m *mockWindowBackend) ClearClipboard() error {
+	m.clipboard = ""
+	m.clearClipCount++
+	return nil
+}
+
+func (m *mockWindowBackend) WaitModifiersReleased(time.Duration) {
+	m.waitModifiersCount++
 }
 
 func noopSleep(time.Duration) {}
@@ -306,18 +332,38 @@ func TestSendFocusVerificationAndBatchBehavior(t *testing.T) {
 		t.Fatalf("expected no input actions on 1st check failure")
 	}
 
-	// 2nd focus verification fails before Enter -> stops batch immediately.
-	bFail2 := &mockWindowBackend{
+	// Post-click focus verification fails BEFORE Ctrl+V -> no paste, no enter, clipboard restored.
+	bFailPostClick := &mockWindowBackend{
 		windows:    []WindowInfo{xrWin, docWin},
 		fgSequence: []*WindowInfo{&xrWin, &otherWin},
+		clipboard:  "ORIG",
 		activateOK: true,
 	}
 	cfgLive := DefaultHiworksConfig()
 	cfgLive.SafetyModePasteOnly = false
+	sFailPostClick := &HiworksSender{Config: cfgLive, Backend: bFailPostClick, Sleep: noopSleep}
+	resPostClick := sFailPostClick.SendToMultipleRooms([]string{"xr방", "진료실"}, "hello", nil)
+	if len(resPostClick) != 1 || resPostClick[0].Status != "verification_failed" {
+		t.Fatalf("expected batch stop on post-click verification failure, got %+v", resPostClick)
+	}
+	if len(bFailPostClick.clicks) != 1 || bFailPostClick.ctrlVCount != 0 || bFailPostClick.enterCount != 0 {
+		t.Fatalf("expected click=1 ctrlV=0 enter=0 on post-click abort, got click=%d ctrlV=%d enter=%d",
+			len(bFailPostClick.clicks), bFailPostClick.ctrlVCount, bFailPostClick.enterCount)
+	}
+	if bFailPostClick.clipboard != "ORIG" {
+		t.Fatalf("expected clipboard restored after post-click abort, got %q", bFailPostClick.clipboard)
+	}
+
+	// Pre-Enter focus verification fails after Ctrl+V -> stops batch immediately without Enter.
+	bFail2 := &mockWindowBackend{
+		windows:    []WindowInfo{xrWin, docWin},
+		fgSequence: []*WindowInfo{&xrWin, &xrWin, &otherWin},
+		activateOK: true,
+	}
 	sFail2 := &HiworksSender{Config: cfgLive, Backend: bFail2, Sleep: noopSleep}
 	results := sFail2.SendToMultipleRooms([]string{"xr방", "진료실"}, "hello", nil)
 	if len(results) != 1 || results[0].Status != "verification_failed" {
-		t.Fatalf("expected batch stop on 2nd check failure, got %+v", results)
+		t.Fatalf("expected batch stop on pre-Enter verification failure, got %+v", results)
 	}
 	if bFail2.ctrlVCount != 1 || bFail2.enterCount != 0 {
 		t.Fatalf("expected ctrlV=1 enter=0 before abort, got %d/%d", bFail2.ctrlVCount, bFail2.enterCount)
@@ -336,6 +382,143 @@ func TestSendFocusVerificationAndBatchBehavior(t *testing.T) {
 	}
 	if bSkip.clipboard != "KEEP" {
 		t.Fatalf("batch clipboard not restored: %q", bSkip.clipboard)
+	}
+}
+
+func TestSendInputFailuresAndInvalidRect(t *testing.T) {
+	xrWin := WindowInfo{HWND: 10, Title: "xr방", ProcessName: "Hiworks.exe", Rect: WindowRect{0, 0, 400, 600}}
+	zeroRectWin := WindowInfo{HWND: 11, Title: "xr방", ProcessName: "Hiworks.exe", Rect: WindowRect{0, 0, 0, 0}}
+
+	// Invalid window rect -> error before clicking or touching clipboard.
+	bZero := &mockWindowBackend{windows: []WindowInfo{zeroRectWin}, clipboard: "KEEP", activateOK: true}
+	sZero := &HiworksSender{Config: DefaultHiworksConfig(), Backend: bZero, Sleep: noopSleep}
+	rZero := sZero.SendToRoom("xr방", "hello", nil, true)
+	if rZero.Success || rZero.Status != "error" {
+		t.Fatalf("expected error on invalid rect, got %+v", rZero)
+	}
+	if len(bZero.clicks) != 0 || bZero.getClipCount != 0 || len(bZero.setClipEvents) != 0 {
+		t.Fatalf("expected no click or clipboard touch on invalid rect")
+	}
+
+	// ClickPoint fails -> error, no Ctrl+V, clipboard untouched.
+	bClickFail := &mockWindowBackend{windows: []WindowInfo{xrWin}, clipboard: "KEEP", activateOK: true, failClick: true}
+	sClickFail := &HiworksSender{Config: DefaultHiworksConfig(), Backend: bClickFail, Sleep: noopSleep}
+	rClickFail := sClickFail.SendToRoom("xr방", "hello", nil, true)
+	if rClickFail.Success || rClickFail.Status != "error" {
+		t.Fatalf("expected error on ClickPoint failure, got %+v", rClickFail)
+	}
+	if bClickFail.ctrlVCount != 0 || bClickFail.getClipCount != 0 || len(bClickFail.setClipEvents) != 0 {
+		t.Fatalf("expected no paste or clipboard touch on ClickPoint failure")
+	}
+
+	// SendCtrlV fails -> error instead of pasted_only/sent.
+	bCtrlVFail := &mockWindowBackend{windows: []WindowInfo{xrWin}, clipboard: "KEEP", activateOK: true, failCtrlV: true}
+	sCtrlVFail := &HiworksSender{Config: DefaultHiworksConfig(), Backend: bCtrlVFail, Sleep: noopSleep}
+	rCtrlVFail := sCtrlVFail.SendToRoom("xr방", "hello", nil, true)
+	if rCtrlVFail.Success || rCtrlVFail.Status != "error" {
+		t.Fatalf("expected error on SendCtrlV failure, got %+v", rCtrlVFail)
+	}
+	if bCtrlVFail.enterCount != 0 || bCtrlVFail.clipboard != "KEEP" {
+		t.Fatalf("expected enter=0 and clipboard restored, got enter=%d clip=%q", bCtrlVFail.enterCount, bCtrlVFail.clipboard)
+	}
+
+	// SendEnter fails -> error instead of sent.
+	cfgLive := DefaultHiworksConfig()
+	cfgLive.SafetyModePasteOnly = false
+	bEnterFail := &mockWindowBackend{windows: []WindowInfo{xrWin}, clipboard: "KEEP", activateOK: true, failEnter: true}
+	sEnterFail := &HiworksSender{Config: cfgLive, Backend: bEnterFail, Sleep: noopSleep}
+	rEnterFail := sEnterFail.SendToRoom("xr방", "hello", nil, true)
+	if rEnterFail.Success || rEnterFail.Status != "error" {
+		t.Fatalf("expected error on SendEnter failure, got %+v", rEnterFail)
+	}
+	if bEnterFail.ctrlVCount != 1 || bEnterFail.enterCount != 0 {
+		t.Fatalf("expected ctrlV=1 enter=0, got %d/%d", bEnterFail.ctrlVCount, bEnterFail.enterCount)
+	}
+}
+
+func TestRoomBoundaryAndDeduplication(t *testing.T) {
+	cfg := DefaultHiworksConfig()
+	sender := &HiworksSender{Config: cfg}
+
+	// "치료실" must NOT match mid-word "물리치료실".
+	windows := []WindowInfo{
+		{HWND: 1, Title: "물리치료실", ProcessName: "Hiworks.exe", Rect: WindowRect{0, 0, 400, 600}},
+	}
+	if w := sender.FindChatWindow("치료실", windows); w != nil {
+		t.Fatalf("expected nil for mid-word match 물리치료실, got %+v", w)
+	}
+	if titleMatchesRoom("물리치료실", "치료실") {
+		t.Fatalf("titleMatchesRoom should reject mid-word match")
+	}
+
+	// Boundary-prefixed titles MUST match.
+	boundaryTitles := []string{
+		"[본원] 치료실",
+		"본원-치료실",
+		"[치료실] 공지",
+		"(치료실)",
+		"부서:치료실",
+		"본원/치료실",
+		"물리치료실 - 치료실",
+	}
+	for _, title := range boundaryTitles {
+		if !titleMatchesRoom(title, "치료실") {
+			t.Fatalf("expected titleMatchesRoom(%q, %q) = true", title, "치료실")
+		}
+		if w := sender.FindChatWindow("치료실", []WindowInfo{{HWND: 2, Title: title, ProcessName: "Hiworks.exe"}}); w == nil {
+			t.Fatalf("expected FindChatWindow to match %q", title)
+		}
+	}
+
+	// Deduplicate duplicate room names AND distinct room names resolving to the same HWND.
+	sharedWin := WindowInfo{HWND: 50, Title: "진료실 공지사항", ProcessName: "Hiworks.exe", Rect: WindowRect{0, 0, 400, 600}}
+	b := &mockWindowBackend{
+		windows:    []WindowInfo{sharedWin},
+		clipboard:  "ORIG",
+		activateOK: true,
+	}
+	s := &HiworksSender{Config: cfg, Backend: b, Sleep: noopSleep}
+	res := s.SendToMultipleRooms([]string{"진료실", "진료실 (2)", "진료실 공지사항"}, "hello", nil)
+	if len(res) != 1 || res[0].Status != "pasted_only" {
+		t.Fatalf("expected deduplicated single send result, got %+v", res)
+	}
+	if b.ctrlVCount != 1 {
+		t.Fatalf("expected ctrlVCount=1 after HWND dedup, got %d", b.ctrlVCount)
+	}
+}
+
+func TestClipboardUntouchedOnNotFoundAndClearedWhenEmpty(t *testing.T) {
+	// 1. All rooms not found -> clipboard is never read, written, or cleared.
+	bNone := &mockWindowBackend{
+		windows:    []WindowInfo{},
+		clipboard:  "USER_DATA",
+		activateOK: true,
+	}
+	sNone := &HiworksSender{Config: DefaultHiworksConfig(), Backend: bNone, Sleep: noopSleep}
+	resNone := sNone.SendToMultipleRooms([]string{"없는방1", "없는방2"}, "patient plan", nil)
+	if len(resNone) != 2 || resNone[0].Status != "window_not_found" || resNone[1].Status != "window_not_found" {
+		t.Fatalf("unexpected not-found results: %+v", resNone)
+	}
+	if bNone.getClipCount != 0 || len(bNone.setClipEvents) != 0 || bNone.clearClipCount != 0 || bNone.clipboard != "USER_DATA" {
+		t.Fatalf("clipboard should be completely untouched: get=%d set=%v clear=%d val=%q",
+			bNone.getClipCount, bNone.setClipEvents, bNone.clearClipCount, bNone.clipboard)
+	}
+
+	// 2. Prior clipboard was empty -> ClearClipboard called after send so PHI is not left behind.
+	xrWin := WindowInfo{HWND: 10, Title: "xr방", ProcessName: "Hiworks.exe", Rect: WindowRect{0, 0, 400, 600}}
+	bEmpty := &mockWindowBackend{
+		windows:    []WindowInfo{xrWin},
+		clipboard:  "",
+		activateOK: true,
+	}
+	sEmpty := &HiworksSender{Config: DefaultHiworksConfig(), Backend: bEmpty, Sleep: noopSleep}
+	resEmpty := sEmpty.SendToMultipleRooms([]string{"xr방"}, "patient plan PHI", nil)
+	if len(resEmpty) != 1 || resEmpty[0].Status != "pasted_only" {
+		t.Fatalf("unexpected result: %+v", resEmpty)
+	}
+	if bEmpty.clearClipCount != 1 || bEmpty.clipboard != "" {
+		t.Fatalf("expected ClearClipboard called once and clipboard empty, got clear=%d val=%q",
+			bEmpty.clearClipCount, bEmpty.clipboard)
 	}
 }
 
@@ -379,18 +562,20 @@ func TestHiworksWindowsAndSendHTTPHandlers(t *testing.T) {
 	beforeCalled := false
 	afterCalled := false
 	afterPasteOnly := false
+	afterAnyActivated := false
 	sendHandler := makeHiworksSendHandler(
 		backend,
 		func(_ bool) { beforeCalled = true },
-		func(pasteOnly bool) {
+		func(pasteOnly bool, anyActivated bool) {
 			afterCalled = true
 			afterPasteOnly = pasteOnly
+			afterAnyActivated = anyActivated
 		},
 	)
 	req := httptest.NewRequest(
 		http.MethodPost,
 		"/api/hiworks/send",
-		bytes.NewBufferString(`{"rooms":["xr방"],"message":"Plan test","safety_mode_override":false}`),
+		bytes.NewBufferString(`{"rooms":["xr방","xr방"],"message":"Plan test","safety_mode_override":false}`),
 	)
 	rec := httptest.NewRecorder()
 	sendHandler(rec, req)
@@ -408,7 +593,43 @@ func TestHiworksWindowsAndSendHTTPHandlers(t *testing.T) {
 	if !sendResp.OK || sendResp.PasteOnly || len(sendResp.Results) != 1 || sendResp.Results[0].Status != "sent" {
 		t.Fatalf("unexpected send response: %+v", sendResp)
 	}
-	if !beforeCalled || !afterCalled || afterPasteOnly {
-		t.Fatalf("expected hooks called with pasteOnly=false, got before=%v after=%v pasteOnly=%v", beforeCalled, afterCalled, afterPasteOnly)
+	if !beforeCalled || !afterCalled || afterPasteOnly || !afterAnyActivated {
+		t.Fatalf("expected hooks called with pasteOnly=false anyActivated=true, got before=%v after=%v pasteOnly=%v anyActivated=%v",
+			beforeCalled, afterCalled, afterPasteOnly, afterAnyActivated)
+	}
+
+	// Safety mode when no window is found -> afterSend receives pasteOnly=true, anyActivated=false (so TopMost is restored).
+	afterCalled = false
+	afterPasteOnly = false
+	afterAnyActivated = true
+	reqNotFound := httptest.NewRequest(
+		http.MethodPost,
+		"/api/hiworks/send",
+		bytes.NewBufferString(`{"rooms":["미열림방"],"message":"Plan test","safety_mode_override":true}`),
+	)
+	recNotFound := httptest.NewRecorder()
+	sendHandler(recNotFound, reqNotFound)
+	if recNotFound.Code != http.StatusOK {
+		t.Fatalf("expected 200 on not-found send, got %d", recNotFound.Code)
+	}
+	if !afterCalled || !afterPasteOnly || afterAnyActivated {
+		t.Fatalf("expected afterSend(pasteOnly=true, anyActivated=false), got called=%v pasteOnly=%v anyActivated=%v",
+			afterCalled, afterPasteOnly, afterAnyActivated)
+	}
+
+	// Oversized request body returns 413.
+	huge := make([]byte, 600*1024)
+	for i := range huge {
+		huge[i] = 'a'
+	}
+	reqHuge := httptest.NewRequest(
+		http.MethodPost,
+		"/api/hiworks/send",
+		bytes.NewBufferString(`{"rooms":["xr방"],"message":"`+string(huge)+`"}`),
+	)
+	recHuge := httptest.NewRecorder()
+	sendHandler(recHuge, reqHuge)
+	if recHuge.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 on oversized send payload, got %d", recHuge.Code)
 	}
 }

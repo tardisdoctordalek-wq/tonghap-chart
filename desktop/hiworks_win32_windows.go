@@ -31,7 +31,9 @@ const (
 	keyEventKeyUp = 0x0002
 
 	vkReturn  = 0x0D
+	vkShift   = 0x10
 	vkControl = 0x11
+	vkMenu    = 0x12
 	vkV       = 0x56
 
 	smCxScreen        = 0
@@ -60,6 +62,7 @@ var (
 	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
 	procGetSystemMetrics         = user32.NewProc("GetSystemMetrics")
 	procSendInput                = user32.NewProc("SendInput")
+	procGetAsyncKeyState         = user32.NewProc("GetAsyncKeyState")
 	procGetClipboardData         = user32.NewProc("GetClipboardData")
 
 	procGetCurrentThreadId         = kernel32.NewProc("GetCurrentThreadId")
@@ -76,21 +79,20 @@ type winRect struct {
 	Bottom int32
 }
 
-// 64-bit Windows INPUT union layout (sizeof == 40 bytes on amd64).
+// Windows INPUT union layout (sizeof == 40 bytes on amd64, 28 bytes on 386).
+// Go aligns uintptr naturally (8 bytes on 64-bit, 4 bytes on 32-bit), matching Windows ABI.
 type mouseInput struct {
 	dx          int32
 	dy          int32
 	mouseData   uint32
 	dwFlags     uint32
 	time        uint32
-	_pad        uint32
 	dwExtraInfo uintptr
 }
 
 type winMouseInput struct {
-	typ  uint32
-	_pad uint32
-	mi   mouseInput
+	typ uint32
+	mi  mouseInput
 }
 
 type keybdInput struct {
@@ -98,23 +100,23 @@ type keybdInput struct {
 	wScan       uint16
 	dwFlags     uint32
 	time        uint32
-	_pad        uint32
 	dwExtraInfo uintptr
 }
 
 type winKeybdInput struct {
-	typ   uint32
-	_pad  uint32
-	ki    keybdInput
-	_pad2 [8]byte
+	typ  uint32
+	ki   keybdInput
+	_pad [8]byte
 }
 
-// Compile-time size verification for 64-bit Windows INPUT structs.
+// Compile-time size verification for Windows INPUT structs (40 on 64-bit, 28 on 32-bit).
+const expectedWinInputSize = 16 + 3*unsafe.Sizeof(uintptr(0))
+
 var (
-	_ [40 - unsafe.Sizeof(winMouseInput{})]byte
-	_ [unsafe.Sizeof(winMouseInput{}) - 40]byte
-	_ [40 - unsafe.Sizeof(winKeybdInput{})]byte
-	_ [unsafe.Sizeof(winKeybdInput{}) - 40]byte
+	_ [expectedWinInputSize - unsafe.Sizeof(winMouseInput{})]byte
+	_ [unsafe.Sizeof(winMouseInput{}) - expectedWinInputSize]byte
+	_ [expectedWinInputSize - unsafe.Sizeof(winKeybdInput{})]byte
+	_ [unsafe.Sizeof(winKeybdInput{}) - expectedWinInputSize]byte
 )
 
 var (
@@ -187,8 +189,16 @@ func buildWindowInfo(hwnd uintptr) *WindowInfo {
 	if r, _, _ := procIsIconic.Call(hwnd); r != 0 {
 		isMin = true
 	}
+	var rect WindowRect
 	var rc winRect
-	_, _, _ = procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rc)))
+	if r, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rc))); r != 0 {
+		rect = WindowRect{
+			Left:   int(rc.Left),
+			Top:    int(rc.Top),
+			Right:  int(rc.Right),
+			Bottom: int(rc.Bottom),
+		}
+	}
 	procName := queryProcessName(hwnd)
 
 	return &WindowInfo{
@@ -196,12 +206,7 @@ func buildWindowInfo(hwnd uintptr) *WindowInfo {
 		Title:       title,
 		ProcessName: procName,
 		IsMinimized: isMin,
-		Rect: WindowRect{
-			Left:   int(rc.Left),
-			Top:    int(rc.Top),
-			Right:  int(rc.Right),
-			Bottom: int(rc.Bottom),
-		},
+		Rect:        rect,
 	}
 }
 
@@ -269,15 +274,18 @@ func (b *Win32WindowBackend) ActivateWindow(hwnd uint64) bool {
 			attachedFg = true
 		}
 	}
-	if targetTid != 0 && targetTid != curTid {
+	if targetTid != 0 && targetTid != curTid && targetTid != fgTid {
 		if r, _, _ := procAttachThreadInput.Call(targetTid, curTid, 1); r != 0 {
 			attachedTarget = true
 		}
 	}
 
 	_, _, _ = procBringWindowToTop.Call(target)
-	_, _, _ = procSetForegroundWindow.Call(target)
-	return true
+	if r, _, _ := procSetForegroundWindow.Call(target); r != 0 {
+		return true
+	}
+	curFg, _, _ := procGetForegroundWindow.Call()
+	return curFg == target
 }
 
 func getSystemMetricInt(idx int) int {
@@ -285,7 +293,7 @@ func getSystemMetricInt(idx int) int {
 	return int(int32(r))
 }
 
-func (b *Win32WindowBackend) ClickPoint(x, y int) {
+func (b *Win32WindowBackend) ClickPoint(x, y int) bool {
 	vx := getSystemMetricInt(smXVirtualScreen)
 	vy := getSystemMetricInt(smYVirtualScreen)
 	vw := getSystemMetricInt(smCxVirtualScreen)
@@ -334,37 +342,40 @@ func (b *Win32WindowBackend) ClickPoint(x, y int) {
 			mi:  mouseInput{dwFlags: mouseEventLeftUp},
 		},
 	}
-	_, _, _ = procSendInput.Call(
+	sent, _, _ := procSendInput.Call(
 		uintptr(len(events)),
 		uintptr(unsafe.Pointer(&events[0])),
 		unsafe.Sizeof(events[0]),
 	)
+	return sent == uintptr(len(events))
 }
 
-func (b *Win32WindowBackend) SendCtrlV() {
+func (b *Win32WindowBackend) SendCtrlV() bool {
 	events := [4]winKeybdInput{
 		{typ: inputKeyboard, ki: keybdInput{wVk: vkControl}},
 		{typ: inputKeyboard, ki: keybdInput{wVk: vkV}},
 		{typ: inputKeyboard, ki: keybdInput{wVk: vkV, dwFlags: keyEventKeyUp}},
 		{typ: inputKeyboard, ki: keybdInput{wVk: vkControl, dwFlags: keyEventKeyUp}},
 	}
-	_, _, _ = procSendInput.Call(
+	sent, _, _ := procSendInput.Call(
 		uintptr(len(events)),
 		uintptr(unsafe.Pointer(&events[0])),
 		unsafe.Sizeof(events[0]),
 	)
+	return sent == uintptr(len(events))
 }
 
-func (b *Win32WindowBackend) SendEnter() {
+func (b *Win32WindowBackend) SendEnter() bool {
 	events := [2]winKeybdInput{
 		{typ: inputKeyboard, ki: keybdInput{wVk: vkReturn}},
 		{typ: inputKeyboard, ki: keybdInput{wVk: vkReturn, dwFlags: keyEventKeyUp}},
 	}
-	_, _, _ = procSendInput.Call(
+	sent, _, _ := procSendInput.Call(
 		uintptr(len(events)),
 		uintptr(unsafe.Pointer(&events[0])),
 		unsafe.Sizeof(events[0]),
 	)
+	return sent == uintptr(len(events))
 }
 
 func (b *Win32WindowBackend) MinimizeWindow(hwnd uint64) {
@@ -412,4 +423,27 @@ func (b *Win32WindowBackend) GetClipboardText() string {
 
 func (b *Win32WindowBackend) SetClipboardText(text string) error {
 	return setClipboardText(text)
+}
+
+func (b *Win32WindowBackend) ClearClipboard() error {
+	return clearClipboard()
+}
+
+func (b *Win32WindowBackend) WaitModifiersReleased(timeout time.Duration) {
+	if timeout <= 0 {
+		return
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		ctrl, _, _ := procGetAsyncKeyState.Call(vkControl)
+		shift, _, _ := procGetAsyncKeyState.Call(vkShift)
+		alt, _, _ := procGetAsyncKeyState.Call(vkMenu)
+		if (ctrl&0x8000) == 0 && (shift&0x8000) == 0 && (alt&0x8000) == 0 {
+			return
+		}
+		if !time.Now().Before(deadline) {
+			return
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
 }

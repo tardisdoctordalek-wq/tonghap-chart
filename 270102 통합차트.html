@@ -3,8 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>261229 통합차트</title>
+<title>270102 통합차트</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23769E7E'/%3E%3Cstop offset='100%25' stop-color='%23517659'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M13 17h19v10.5H22.2v9H32V47H13V17zm28.5 0H51v10.5h-9.5V17zm0 19.5H51V47h-9.5V36.5z'/%3E%3C/svg%3E">
+<!--
+[270102 업데이트 - v8.31]
+- (UI 정리 및 매뉴얼 추가) 상단 '🌙 다크 모드'·'📌 항상 위' 버튼 제거 및 '📖 하이웍스 매뉴얼' 안내 팝업(#hiworksManualOverlay) 추가 (개별 대화창 미리 띄워두기·최소화 지원, 채팅방 이름 일치/창 스캔 등록, 안전모드·즉시전송 및 문제 해결 안내)
+- (보안·안정성 수정) 데스크톱 앱 로컬 API(/api/*) 요청에 실행별 인증 토큰 헤더(X-Tonghap-Token) 적용 및 메모 영역(#memoText) HTML 이스케이프 처리(DOM XSS/깨짐 방지)
+- (하이웍스 매칭 수정) Plan 키워드 경계 매칭 보강('CT'가 ICT/acting/fracture에, '침'이 아침/기침에 오매칭되던 문제 수정) 및 채팅방 창 이름 부분 일치 시 단어 경계 확인('치료실'이 '물리치료실'에 오매칭 방지)
+- (하이웍스 UI/전송 안정화) 설정 모달에서 '예시 Plan으로 팝업 열기' 시 팝업이 뒤로 가려지던 z-index·Esc 우선순위 수정, 전송 중 중복 실행 방지·중복 방 제거·IME 확정 플러시, 설정 미로드 시 안전모드 토글 보호 및 실패 롤백, 중복 방 추가 방지, 하이웍스 입력칸 한글 IME 복구 동기화
+- (차트 버그 수정) 첩약 모달 취소 또는 '침치료만' 전환 시 이전 첩약 상태(herbState) 잔류 문제 수정, 모드 전환·초기화 시 흉부 X-ray 칩(#chestChip)·ICT 버튼·2차치료 공휴일/직접입력 초기화 누락 보강, 라이트 모드 입원/통원 칩 색상 CSS 변수화, C/C 서식 폼 전환 정리 및 TA C/C 매핑·기본 라벨 복원 개선
+-->
 <!--
 [261229 업데이트 - v8.3]
 - Windows 데스크톱 앱(.exe)에 하이웍스(Hiworks) PC 메신저 Plan 다중 채팅방 전송 기능 통합 (hiworks-helper 기능 이식)
@@ -389,7 +397,6 @@
   .dt-sheet-wrap{background:#ffffff;border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;display:flex;justify-content:center;}
   .dt-hint{font-size:11px;color:var(--text3);margin-top:8px;line-height:1.5;}
   .dt-btn-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px;}
-  #pinTopBtn.pinned{border-color:var(--accent)!important;color:var(--accent)!important;background:rgba(79,142,247,.12)!important;}
   /* 영상촬영 모드 (CT / MRI) */
   #chartModeContainer{width:100%;display:flex;flex-direction:column;align-items:center;}
   #imgModeContainer{display:none;width:100%;flex-direction:column;align-items:center;}
@@ -448,6 +455,25 @@
   #hiworksModeBtn.hw-live{border-color:rgba(22,163,74,.55)!important;color:#15803d!important;background:rgba(34,197,94,.12)!important;font-weight:700;}
   body.dark-mode #hiworksModeBtn.hw-live{color:#4ade80!important;background:rgba(34,197,94,.18)!important;}
   .hw-overlay{z-index:260;}
+  #hiworksPlanOverlay{z-index:270;}
+  #hiworksManualOverlay{z-index:290;}
+  .hw-manual-sec{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;}
+  .hw-manual-sec.accent{border-left:3px solid var(--accent);}
+  .hw-manual-sec.teal{border-left:3px solid var(--teal);}
+  .hw-manual-sec-title{font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;}
+  .hw-manual-badge{display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(79,142,247,.14);color:var(--accent);font-family:'IBM Plex Mono',monospace;}
+  .hw-manual-badge.teal{background:rgba(13,148,136,.14);color:var(--teal);}
+  .hw-manual-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.55;color:var(--text2);}
+  .hw-manual-list strong{color:var(--text);}
+  .hw-manual-compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;}
+  @media(max-width:560px){.hw-manual-compare{grid-template-columns:1fr;}}
+  .hw-manual-box{border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.5;border:1px solid var(--border);background:var(--surface);}
+  .hw-manual-box.bad{border-color:rgba(220,38,38,.32);background:rgba(220,38,38,.05);}
+  .hw-manual-box.good{border-color:rgba(22,163,74,.35);background:rgba(22,163,74,.06);}
+  .hw-manual-box-title{font-weight:700;font-size:12px;margin-bottom:4px;}
+  .hw-manual-box.bad .hw-manual-box-title{color:#be123c;}
+  .hw-manual-box.good .hw-manual-box-title{color:#15803d;}
+  .hw-manual-tip{font-size:11.8px;line-height:1.5;color:var(--text2);background:var(--surface);border:1px dashed var(--border);border-radius:7px;padding:7px 10px;}
   .hw-modal{width:min(700px,94vw);max-height:88vh;display:flex;flex-direction:column;padding:22px 24px;border-radius:16px;overflow:hidden;}
   .hw-modal-wide{width:min(760px,95vw);}
   .hw-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;flex-shrink:0;}
@@ -540,11 +566,10 @@
 <div class="header">
   <div class="sub">Oriental Medicine Chart</div>
   <h1>차트 작성기</h1>
-  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2026.12.29 v8.3</div>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3);margin-top:6px;letter-spacing:.05em;">last updated 2027.01.02 v8.31</div>
   <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
     <button onclick="document.getElementById('changelogOverlay').classList.add('open')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📋 수정내역</button>
-    <button id="themeToggleBtn" onclick="toggleTheme()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🌙 다크 모드</button>
-    <button id="pinTopBtn" onclick="toggleAlwaysOnTop()" style="display:none;background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.05em;transition:all .15s;">📌 항상 위</button>
+    <button id="hiworksManualBtn" onclick="openHiworksManualModal()" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.03em;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">📖 하이웍스 매뉴얼</button>
     <button id="hiworksModeBtn" onclick="toggleHiworksSafetyMode()" class="hw-safe" style="display:none;background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.03em;transition:all .15s;" title="클릭하여 안전모드(붙여넣기만) ↔ 즉시전송(바로 Enter) 전환">🛡️ 안전모드</button>
     <button id="hiworksSettingsBtn" onclick="openHiworksSettingsModal()" style="display:none;background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text3);font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;letter-spacing:.03em;transition:all .15s;" onmouseover="this.style.borderColor='var(--teal)';this.style.color='var(--teal)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">💬 하이웍스 설정</button>
   </div>
@@ -563,7 +588,18 @@
     <div class="popup-title" style="margin-bottom:2px;">📋 수정내역</div>
     <div class="popup-sub" style="margin-bottom:16px;">통합 차트 작성기 업데이트 기록</div>
 
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.29 v8.3 (최신)</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2027.01.02 v8.31 (최신)</div>
+    <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ UI 정리 · 매뉴얼 추가</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">상단 '🌙 다크 모드'·'📌 항상 위' 버튼 제거 및 '📖 하이웍스 매뉴얼' 팝업 추가 — 개별 대화창 띄워두기(최소화 허용), 채팅방 이름 일치/열린 창 스캔 등록, 안전모드·즉시전송 및 문제 해결 안내</li>
+      <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 보안 · 버그 수정</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">하이웍스 키워드·창 이름 경계 매칭 보강 — 'CT'가 ICT/acting/fracture에, '침'이 아침/기침에, '치료실'이 '물리치료실'에 오매칭되던 문제 수정</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">하이웍스 설정·전송 안정화 — '예시 Plan으로 팝업 열기' z-index·Esc 우선순위 수정, 중복 전송 방지·중복 방 제거·IME 복구 동기화, 설정 미로드 시 안전모드 보호 및 실패 롤백, 로컬 API 인증 토큰 적용</li>
+      <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">차트·메모 버그 수정 — 첩약 모달 취소/'침치료만' 전환 시 잔류 상태 수정, 메모 영역 HTML 이스케이프 처리, 모드 전환·초기화 시 흉부 X-ray 칩·ICT·2차치료·C/C 기본 라벨 및 라이트 모드 칩 색상 보강</li>
+    </ul>
+    <div style="height:10px;"></div>
+
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.1em;margin-bottom:6px;">2026.12.29 v8.3</div>
     <ul style="list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:5px;">
       <li style="font-size:11px;color:var(--text3);padding:4px 8px;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;">✦ 기능 추가 (데스크톱 앱 전용)</li>
       <li style="font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border-radius:6px;border-left:2px solid var(--accent);">하이웍스(Hiworks) PC 메신저 Plan 다중 전송 통합 — '치료플랜 복사'는 클립보드 복사만 수행하고, '💬 하이웍스 전송' 버튼으로 키워드 자동 체크 전송 팝업을 열도록 구성. 기본 3개 채팅방(xr방·진료실·입퇴원방) 자유 편집·추가·삭제 가능</li>
@@ -1850,6 +1886,7 @@
       <div class="hw-footer-actions">
         <button type="button" class="hw-mode-pill safe" id="hwPlanModePill" onclick="toggleHiworksSafetyMode()">🛡️ 안전모드 (붙여넣기만)</button>
         <button type="button" class="hw-mini-btn" onclick="openHiworksSettingsModal('rules')">⚙️ 설정</button>
+        <button type="button" class="hw-mini-btn" onclick="openHiworksManualModal()">📖 매뉴얼</button>
       </div>
       <div class="hw-footer-actions">
         <button type="button" class="hw-btn hw-btn-cancel" id="hwPlanCancelBtn" onclick="closeHiworksPlanModal()">취소 (Esc)</button>
@@ -1867,7 +1904,10 @@
         <div class="hw-modal-title" id="hwSettingsModalTitle">⚙️ 하이웍스 설정</div>
         <div class="hw-modal-sub">Plan 전송 채팅방 규칙과 안전/연결 옵션을 설정합니다.</div>
       </div>
-      <button type="button" class="hw-icon-close" aria-label="닫기" onclick="closeHiworksSettingsModal()">✕</button>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button type="button" class="hw-mini-btn" onclick="openHiworksManualModal()">📖 매뉴얼</button>
+        <button type="button" class="hw-icon-close" aria-label="닫기" onclick="closeHiworksSettingsModal()">✕</button>
+      </div>
     </div>
 
     <div class="hw-tabs">
@@ -1947,6 +1987,85 @@
     </div>
   </div>
 </div>
+
+<!-- 하이웍스 전송 매뉴얼 팝업 -->
+<div class="overlay hw-overlay" id="hiworksManualOverlay" onclick="if(event.target===this)closeHiworksManualModal()">
+  <div class="popup hw-modal" role="dialog" aria-modal="true" aria-labelledby="hwManualModalTitle">
+    <div class="hw-modal-head">
+      <div>
+        <div class="hw-modal-title" id="hwManualModalTitle">📖 하이웍스 Plan 전송 매뉴얼</div>
+        <div class="hw-modal-sub">처음이시거나 전송이 안 될 때 아래 <strong>필수 조건 2가지</strong>를 먼저 확인해 주세요. (Windows 데스크톱 앱 <code>.exe</code> 전용)</div>
+      </div>
+      <button type="button" class="hw-icon-close" aria-label="닫기" onclick="closeHiworksManualModal()">✕</button>
+    </div>
+
+    <div class="hw-body">
+      <div class="hw-manual-sec accent">
+        <div class="hw-manual-sec-title"><span class="hw-manual-badge">필수 1</span> 채팅방을 '개별 대화창'으로 미리 띄워두기</div>
+        <div class="hw-manual-compare">
+          <div class="hw-manual-box bad">
+            <div class="hw-manual-box-title">❌ 전송 안 되는 상태</div>
+            하이웍스 <strong>메인 목록 창만</strong> 켜져 있거나,<br>
+            채팅방 창을 <strong><code>✕</code>로 완전히 닫아둔 상태</strong><br>
+            <span style="color:var(--text3);font-size:11px;">(오발송 방지를 위해 닫힌 방은 자동으로 건너뜁니다)</span>
+          </div>
+          <div class="hw-manual-box good">
+            <div class="hw-manual-box-title">✅ 전송 되는 상태</div>
+            전송할 채팅방을 더블클릭해 <strong>대화창을 따로 띄워둔 상태</strong><br>
+            💡 화면이 복잡하면 <strong>작업표시줄로 최소화(<code>—</code>)</strong>해 두어도 자동으로 찾아서 전송합니다!
+          </div>
+        </div>
+      </div>
+
+      <div class="hw-manual-sec teal">
+        <div class="hw-manual-sec-title"><span class="hw-manual-badge teal">필수 2</span> 하이웍스 채팅방 이름 = 설정의 방 이름</div>
+        <ul class="hw-manual-list">
+          <li><strong>💬 하이웍스 설정</strong>에 등록한 방 이름과 실제 <strong>하이웍스 대화창 상단 제목</strong>이 일치해야 방을 찾을 수 있습니다.</li>
+          <li>안 읽은 메시지 표시(예: <code>xr방 (3)</code>, <code>진료실 [1]</code>)는 자동으로 무시되므로 순수 방 이름만 적으면 됩니다.</li>
+        </ul>
+        <div class="hw-manual-tip">
+          💡 <strong>가장 쉬운 등록법</strong>: 하이웍스 채팅방 창을 띄워둔 뒤 <strong>💬 하이웍스 설정 → [채팅방/연결 &amp; 안전] → [열린 창 스캔]</strong>에서 <strong><code>+ Plan방 추가</code></strong>를 누르면 창 이름이 정확하게 자동 입력됩니다.
+        </div>
+      </div>
+
+      <div class="hw-manual-sec">
+        <div class="hw-manual-sec-title">🚀 3단계 사용 방법</div>
+        <ul class="hw-manual-list">
+          <li><strong>1단계</strong>: 차트 작성 후 출력란의 <strong>💬 하이웍스 전송</strong> 클릭 <span style="color:var(--text3);">(※ <code>치료플랜 복사</code>는 클립보드 복사만 수행)</span></li>
+          <li><strong>2단계</strong>: Plan 키워드로 자동 체크된 방과 상태 배지(<code>🟢 열림</code> · <code>🟡 최소화</code> · <code>🔴 미열림</code>) 확인</li>
+          <li><strong>3단계</strong>: 하단 전송 버튼 클릭 또는 <strong><code>Ctrl + Enter</code></strong></li>
+        </ul>
+      </div>
+
+      <div class="hw-manual-sec">
+        <div class="hw-manual-sec-title">🛡️ 안전모드 vs ⚡ 즉시전송</div>
+        <ul class="hw-manual-list">
+          <li><strong>🛡️ 안전모드 (기본 권장)</strong>: 채팅방 입력칸에 <strong>붙여넣기만</strong> 하고 멈춥니다. 내용과 방을 확인한 뒤 직접 <code>Enter</code>를 눌러 전송하세요.</li>
+          <li><strong>⚡ 즉시전송</strong>: 선택한 여러 채팅방에 붙여넣기 + <code>Enter</code>까지 자동으로 순차 전송합니다. (상단 버튼 또는 전송 팝업 하단에서 원클릭 전환)</li>
+        </ul>
+      </div>
+
+      <div class="hw-manual-sec">
+        <div class="hw-manual-sec-title">⚠️ 안 될 때 확인사항 &amp; 안전장치</div>
+        <ul class="hw-manual-list">
+          <li><strong>전송 중 마우스·키보드 조작 금지</strong>: 다른 창으로 포커스가 넘어가면 오발송 방지를 위해 2중 검증으로 즉시 중단됩니다.</li>
+          <li><strong>"입력 전송이 차단되었습니다" 오류 시</strong>: 하이웍스가 <strong>관리자 권한</strong>으로 실행 중이면 입력이 막힙니다. 하이웍스를 일반 권한으로 다시 실행해 주세요.</li>
+          <li><strong>개인정보 보호</strong>: 100% PC 내부(로컬)에서만 동작하며, 환자 이름과 Plan 본문은 저장하거나 외부로 전송하지 않습니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="hw-footer">
+      <div class="hw-footer-actions">
+        <button type="button" class="hw-mini-btn hw-primary" id="hwManualOpenSettingsBtn" style="display:none;padding:7px 12px;font-size:12px;" onclick="closeHiworksManualModal();openHiworksSettingsModal('conn');">⚙️ 하이웍스 설정 열기</button>
+      </div>
+      <div class="hw-footer-actions">
+        <button type="button" class="hw-btn hw-btn-cancel" onclick="closeHiworksManualModal()">닫기 (Esc)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 
 
 <script>
@@ -2311,14 +2430,6 @@ function dongsunDrop(e,i){
 }
 function dongsunDragEnd(){dongsunDragIdx=null;renderDongsunList();}
 
-let isLightMode=true;
-function toggleTheme(){
-  isLightMode=!isLightMode;
-  document.body.classList.toggle('dark-mode',!isLightMode);
-  const btn=document.getElementById('themeToggleBtn');
-  if(btn) btn.textContent=isLightMode?'🌙 다크 모드':'☀️ 라이트 모드';
-}
-
 function toggleXrLater(){
   xrLater=!xrLater;
   document.getElementById('xrLaterBox').style.background=xrLater?'var(--accent)':'var(--surface2)';
@@ -2431,7 +2542,7 @@ function onTx2DirectInput(){
   render();
 }
 
-function sca(el,on,c){el.style.border=`1px solid ${on?c:'#2e3348'}`;el.style.background=on?c+'26':'#22263a';el.style.color=on?c:'#8b90a7';}
+function sca(el,on,c){el.style.border=`1px solid ${on?c:'var(--border)'}`;el.style.background=on?c+'26':'var(--surface2)';el.style.color=on?c:'var(--text2)';}
 function updateModeBadge(){
   const badge=document.getElementById('modeBadge');
   if(!badge)return;
@@ -2513,6 +2624,7 @@ function setChartMode(mode){
   if(dlAutoBox){dlAutoBox.style.display='block';dlPickBox.style.display='none';dlLaterBox.style.display='none';}
   sca(document.getElementById('chip-in'),false,'#22c55e');
   sca(document.getElementById('chip-out'),false,'#22c55e');
+  document.getElementById('chestChip')?.classList.remove('show');
   document.getElementById('admitCard').style.display='none';
   document.getElementById('ptOutpatient').style.display='none';
   document.getElementById('ptInpatient').style.display='none';
@@ -2522,6 +2634,8 @@ function setChartMode(mode){
   Object.keys(ptState.am).forEach(k=>delete ptState.am[k]);
   Object.keys(ptState.pm).forEach(k=>delete ptState.pm[k]);
   ictOutCount=0;
+  document.getElementById('ict-out-1')?.classList.remove('active');
+  document.getElementById('ict-out-2')?.classList.remove('active');
   seatSelected=null;
   dongsunSteps=null;
   taDeadlineMode='mild';taFxPart=null;taFxSub=null;taFxWeeks=null;
@@ -2563,6 +2677,13 @@ function setChartMode(mode){
   tx2Mode='consec'; tx2Holiday=false;
   ['none','time','consec'].forEach(m=>{const el=document.getElementById('tx2-'+m);if(el)el.classList.toggle('active',m==='consec');});
   const tx2box=document.getElementById('tx2TimeBox');if(tx2box)tx2box.style.display='none';
+  const tx2HBoxMode=document.getElementById('tx2HolidayBox');
+  const tx2HChkMode=document.getElementById('tx2HolidayCheck');
+  if(tx2HBoxMode){tx2HBoxMode.style.background='var(--surface2)';tx2HBoxMode.style.borderColor='var(--border)';}
+  if(tx2HChkMode) tx2HChkMode.style.display='none';
+  document.querySelectorAll('#tx2TimeChips .act-chip').forEach(c=>c.classList.remove('active'));
+  const tx2TimeEl=document.getElementById('tx2TimeInput');
+  if(tx2TimeEl){tx2TimeEl.value='';if(typeof clearImeGuard==='function')clearImeGuard(tx2TimeEl);}
   resetDosuState();
   if(mode==='gb'){
     // 건보 기본: 침·부항 선택
@@ -2602,7 +2723,7 @@ function resetChartForm(){
     const lblInput=item.querySelector('.cc-label-input');
     if(lblInput) lblInput.remove();
     const lbl=item.querySelector('.cc-label');
-    if(lbl){lbl.textContent=item.dataset.key||'';lbl.style.display='';}
+    if(lbl){lbl.textContent=item.dataset.defaultLabel||item.dataset.key||'';lbl.style.display='';}
     item.querySelectorAll('.cc-detail .cc-symptom,.cc-detail .cc-onset').forEach(inp=>{
       inp.value='';
       if(typeof clearImeGuard==='function') clearImeGuard(inp);
@@ -2612,7 +2733,8 @@ function resetChartForm(){
     if(nrsRow) nrsRow.classList.remove('open');
     updateCCExtraUI(item);
   });
-  // ICT 부위수 버튼 · 침치료만 잠금 · 2차치료 공휴일/시간칩 초기화
+  // 흉부 X-ray 칩 · ICT 부위수 버튼 · 침치료만 잠금 · 2차치료 공휴일/시간칩 초기화
+  document.getElementById('chestChip')?.classList.remove('show');
   document.getElementById('ict-out-1')?.classList.remove('active');
   document.getElementById('ict-out-2')?.classList.remove('active');
   document.querySelectorAll('.chip-row.exclusive-on').forEach(r=>r.classList.remove('exclusive-on'));
@@ -2772,9 +2894,10 @@ function editCCLabel(e, btn){
   e.stopPropagation();
   const header=btn.closest('.cc-header');
   const item=btn.closest('.cc-item');
-  const defaultLabel=item.dataset.key||'';
   const labelEl=header.querySelector('.cc-label');
   const original=labelEl.textContent.trim();
+  if(!item.dataset.defaultLabel) item.dataset.defaultLabel=original;
+  const defaultLabel=item.dataset.defaultLabel||item.dataset.key||'';
 
   const wrap=document.createElement('span');
   wrap.style.cssText='display:flex;align-items:center;gap:4px;flex:1;';
@@ -2829,6 +2952,7 @@ function toggleAct(el){
     if(chartMode==='gb') return; // GB 모드에서 침치료만 비활성
     const on=!el.classList.contains('active');
     document.querySelectorAll('.act-chip[data-val]').forEach(c=>c.classList.remove('active'));
+    herbState={rx:null,add:[]};
     if(on) el.classList.add('active');
   } else {
     if(document.querySelector('.act-chip[data-val="침치료만"].active')) return;
@@ -2934,8 +3058,19 @@ const DIV_NAMES={1:'분류 1 — 어혈·통증 완화 / 근골 강화',2:'분�
 const DIV_COLORS={1:'sel',2:'sel2',3:'sel3'};
 
 let herbState={rx:null,add:[]};
+let herbStateSnapshot=null;
+let herbConfirmed=false;
 
+function herbCloneState(st){
+  return {
+    rx:st?.rx||null,
+    add:Array.isArray(st?.add)?st.add.map(a=>({div:a.div,name:a.name})):[],
+    later:!!st?.later
+  };
+}
 function herbOpen(){
+  herbStateSnapshot=herbCloneState(herbState);
+  herbConfirmed=false;
   document.getElementById('herbStep1').classList.add('active');
   document.getElementById('herbStep2').classList.remove('active');
   renderHerbStep1();
@@ -2943,6 +3078,12 @@ function herbOpen(){
 }
 function herbClose(){
   document.getElementById('herbOverlay').classList.remove('open');
+  if(!herbConfirmed){
+    const hasHerbChip=!!document.querySelector('.act-chip[data-val="첩약"]')?.classList.contains('active');
+    herbState=(hasHerbChip&&herbStateSnapshot)?herbCloneState(herbStateSnapshot):{rx:null,add:[]};
+  }
+  herbStateSnapshot=null;
+  herbConfirmed=false;
 }
 function herbOC(e){if(e.target===document.getElementById('herbOverlay'))herbClose();}
 
@@ -3027,6 +3168,7 @@ function updateHerbConfirmBtn(){
 function herbConfirmLater(){
   herbState.add=[];
   herbState.later=true;
+  herbConfirmed=true;
   const chip=document.querySelector('.act-chip[data-val="첩약"]');
   if(chip)chip.classList.add('active');
   herbClose();
@@ -3034,6 +3176,7 @@ function herbConfirmLater(){
 }
 function herbConfirm(){
   herbState.later=false;
+  herbConfirmed=true;
   // 첩약 칩 활성화
   const chip=document.querySelector('.act-chip[data-val="첩약"]');
   if(chip)chip.classList.add('active');
@@ -3145,7 +3288,7 @@ function saveCCPresetsToDesktopFile(storeObj){
   if(!isDesktopApp()) return;
   fetch('/api/cc-presets',{
     method:'POST',
-    headers:{'Content-Type':'application/json'},
+    headers:desktopApiHeaders(true),
     body:JSON.stringify({data:storeObj})
   }).then(res=>{
     if(!res.ok) throw new Error('status '+res.status);
@@ -3396,9 +3539,14 @@ function openCCPresetSave(partKey){
     if(symptomEl) symptomEl.focus();
     return;
   }
+  const prevKey=ccPresetUiState.form?.key;
   ccPresetUiState.hintPart=null;
   ccPresetUiState.hintMsg='';
   ccPresetUiState.form={key:partKey,editId:null,name:makeDefaultCCPresetName(text),text};
+  if(prevKey&&prevKey!==partKey){
+    const prevItem=getCCPresetHost(prevKey);
+    if(prevItem) renderCCPresetBar(prevItem);
+  }
   renderCCPresetBar(item);
 }
 function openCCPresetEdit(partKey, presetId){
@@ -3406,7 +3554,12 @@ function openCCPresetEdit(partKey, presetId){
   const mode=getActiveCCPresetMode();
   const found=getCCPresetList(mode,partKey).find(p=>p.id===presetId);
   if(!found) return;
+  const prevKey=ccPresetUiState.form?.key;
   ccPresetUiState.form={key:partKey,editId:found.id,name:found.name,text:found.text};
+  if(prevKey&&prevKey!==partKey){
+    const prevItem=getCCPresetHost(prevKey);
+    if(prevItem) renderCCPresetBar(prevItem);
+  }
   const item=getCCPresetHost(partKey);
   if(item) renderCCPresetBar(item);
 }
@@ -3634,7 +3787,7 @@ function initCCPresets(){
   if(isDesktopApp()){
     const badge=document.getElementById('ccFileAutoBadge');
     if(badge) badge.style.display='inline-flex';
-    fetch('/api/cc-presets',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(info=>{
+    fetch('/api/cc-presets',{cache:'no-store',headers:desktopApiHeaders(false)}).then(r=>r.ok?r.json():null).then(info=>{
       if(!info||!info.ok) return;
       if(badge&&info.path) badge.title='자동 파일 보존 경로: '+info.path;
       if(info.exists&&info.data){
@@ -4403,10 +4556,11 @@ function buildChartNote(){
     if(!h.classList.contains('active'))return;
     // TA 모드에서 GB 전용 내과계 항목 제외
     if(chartMode==='ta'&&item.classList.contains('gb-cc-block'))return;
-    const label=h.querySelector('.cc-label').textContent.trim();
+    const key=item.dataset.key||'';
+    const label=h.querySelector('.cc-label')?.textContent.trim()||key;
     const detail=normMulti(item.querySelector('.cc-detail .cc-symptom')?.value||'');
-    ccChecked.push({key:item.dataset.key||'',label,detail});
-    const mapped=ccMap[label];
+    ccChecked.push({key,label,detail});
+    const mapped=ccMap[key]||ccMap[label];
     if(mapped&&!ictParts.includes(mapped))ictParts.push(mapped);
   });
 
@@ -4636,26 +4790,17 @@ function render(){
   const memoEl=document.getElementById('memoText');
   if(memoEl){
     const doctor=document.getElementById('doctorName')?.value.trim()||'';
-    memoEl.innerHTML=doctor?buildMemo():'<span style="color:var(--text3)">담당한의사를 입력하면 자동으로 생성됩니다.</span>';
+    memoEl.innerHTML=doctor?escHtml(buildMemo()):'<span style="color:var(--text3)">담당한의사를 입력하면 자동으로 생성됩니다.</span>';
   }
   renderDateTable();
 }
 // ── 데스크톱 앱(.exe) 감지 및 항상 위 토글 ──
 function isDesktopApp(){return !!window.__TONGHAP_DESKTOP__;}
-let alwaysOnTopState=false;
-function toggleAlwaysOnTop(){
-  if(!isDesktopApp()) return;
-  alwaysOnTopState=!alwaysOnTopState;
-  const btn=document.getElementById('pinTopBtn');
-  if(btn){
-    btn.classList.toggle('pinned',alwaysOnTopState);
-    btn.textContent=alwaysOnTopState?'📌 항상 위 ON':'📌 항상 위';
-  }
-  fetch('/api/always-on-top',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({enabled:alwaysOnTopState})
-  }).catch(()=>{});
+function desktopApiHeaders(isJson){
+  const h={};
+  if(isJson) h['Content-Type']='application/json';
+  if(window.__TONGHAP_TOKEN__) h['X-Tonghap-Token']=String(window.__TONGHAP_TOKEN__);
+  return h;
 }
 // ── 복사 함수 (클립보드 복사 공용) ──
 function doCopy(text, btn, origLabel){
@@ -4672,7 +4817,7 @@ function doCopy(text, btn, origLabel){
   if(isDesktopApp()){
     fetch('/api/copy-text',{
       method:'POST',
-      headers:{'Content-Type':'application/json'},
+      headers:desktopApiHeaders(true),
       body:JSON.stringify({plain:text})
     }).then(r=>{if(r.ok)done();else fallback();}).catch(()=>fallback());
     return;
@@ -4694,7 +4839,8 @@ function buildMemo(){
   const injD=pd(injStr)||new Date();
   const gyeongD=ad(injD,21);
   const prefix=(taDeadlineMode==='fracture')?'골절)':`경(${gyeongD.getMonth()+1}.${gyeongD.getDate()})`;
-  if(!herbState.later&&!herbState.rx){
+  const hasHerb=!!document.querySelector('.act-chip[data-val="첩약"]')?.classList.contains('active');
+  if(!hasHerb||(!herbState.later&&!herbState.rx)){
     return `${prefix}${doctor}/${chunnaLabel}/첩약보류`;
   }
   const herbName=herbState.later?'추후선택':herbState.rx;
@@ -4948,7 +5094,7 @@ function copyDateTable(){
     const origLabel='날짜표 복사 (차트 표 그대로)';
     fetch('/api/copy-rtf',{
       method:'POST',
-      headers:{'Content-Type':'application/json'},
+      headers:desktopApiHeaders(true),
       body:JSON.stringify({rtf,html,plain:tsv})
     }).then(r=>{
       if(r.ok){
@@ -4966,6 +5112,7 @@ function copyDateTable(){
 const imeGuardMap=new WeakMap();
 const imeGuardedEls=new Set();
 let lastImeTarget=null;
+let imeRestoringEl=null;
 function isImeTarget(el){
   if(!el||el.dataset?.copyTmp) return false;
   return el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&(!el.type||el.type==='text'));
@@ -4993,6 +5140,17 @@ function notifyImeRestored(el){
     if(ccItem) syncCCPresetMatchedChips(ccItem);
     const noteHost=el.closest('.note-preset-host');
     if(noteHost) syncCCPresetMatchedChips(noteHost);
+  }
+  if(el.id==='hwPlanTextarea'){
+    if(typeof onHwPlanTextInput==='function') onHwPlanTextInput();
+    return;
+  }
+  if(el.closest && el.closest('#hiworksSettingsOverlay')){
+    if(imeRestoringEl!==el){
+      imeRestoringEl=el;
+      try{el.dispatchEvent(new Event('input',{bubbles:true}));}finally{imeRestoringEl=null;}
+    }
+    return;
   }
   if(el.id==='tx2TimeInput') onTx2DirectInput();
   else if(el.id==='imgPatientName') renderImg();
@@ -5065,7 +5223,7 @@ function flushAllImeGuards(){
       st.deleting=true;
     } else if(e.key==='Alt'||e.code==='AltLeft'||e.code==='AltRight'){
       if(st.compValue&&!st.deleting) scheduleCheck(e.target, true);
-    } else if(e.key.length===1||e.key==='Process'||e.keyCode===229){
+    } else if((typeof e.key==='string'&&e.key.length===1)||e.key==='Process'||e.keyCode===229){
       st.deleting=false;
     }
   },true);
@@ -5609,7 +5767,7 @@ function copyImgReferral(){
 }
 
 // ── GitHub 릴리즈 버전 확인 ──
-const APP_VERSION='8.3';
+const APP_VERSION='8.31';
 const GITHUB_RELEASES_URL='https://github.com/tardisdoctordalek-wq/tonghap-chart/releases';
 const GITHUB_LATEST_API='https://api.github.com/repos/tardisdoctordalek-wq/tonghap-chart/releases/latest';
 function parseVersionParts(v){
@@ -5639,7 +5797,7 @@ function onUpdateBannerClick(e){
   const url=link?.href||GITHUB_RELEASES_URL;
   fetch('/api/open-url',{
     method:'POST',
-    headers:{'Content-Type':'application/json'},
+    headers:desktopApiHeaders(true),
     body:JSON.stringify({url})
   }).catch(()=>{window.open(url,'_blank','noopener,noreferrer');});
   return false;
@@ -5695,6 +5853,7 @@ let hiworksConfig={
   send_delay_ms:350,
   restore_minimized_after_send:false
 };
+let hiworksConfigLoaded=false;
 let hwEditableRules=[];
 let hwPlanRoomStates=[];
 let hwPlanWindows=[];
@@ -5747,6 +5906,32 @@ function hwNormalizeRoomTitle(title){
   }
   return cleaned;
 }
+function hwEscapeRegex(s){
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+}
+function hwKeywordMatches(loweredText, keyword){
+  const kw=String(keyword||'').trim();
+  if(!kw || !loweredText) return false;
+  const escaped=hwEscapeRegex(kw);
+  if(/^[a-z0-9][a-z0-9\-]*$/i.test(kw)){
+    return new RegExp('(?<![a-z0-9])'+escaped+'(?![a-z0-9])','i').test(loweredText);
+  }
+  if(/^[가-힣]$/.test(kw)){
+    return new RegExp('(?<![가-힣])'+escaped).test(loweredText);
+  }
+  return loweredText.includes(kw.toLowerCase());
+}
+function hwHasBoundarySubstring(haystack, needle){
+  if(!haystack || !needle) return false;
+  let idx=haystack.indexOf(needle);
+  while(idx!==-1){
+    if(idx===0) return true;
+    const prev=haystack[idx-1];
+    if(!/[a-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/i.test(prev)) return true;
+    idx=haystack.indexOf(needle,idx+1);
+  }
+  return false;
+}
 function hwFindWindowForRoom(roomName, windows){
   const target=hwNormalizeRoomTitle(roomName).toLowerCase();
   if(!target || !Array.isArray(windows)) return null;
@@ -5757,7 +5942,7 @@ function hwFindWindowForRoom(roomName, windows){
   for(const w of windows){
     const nt=hwNormalizeRoomTitle(w.title).toLowerCase();
     if(HW_GENERIC_MAIN_TITLES.has(nt) && !HW_GENERIC_MAIN_TITLES.has(target)) continue;
-    if(nt.includes(target)) subs.push(w);
+    if(hwHasBoundarySubstring(nt,target)) subs.push(w);
   }
   if(subs.length){
     subs.sort((a,b)=>hwNormalizeRoomTitle(a.title).length-hwNormalizeRoomTitle(b.title).length);
@@ -5774,7 +5959,7 @@ function hwAnalyzePlanRooms(text, rules){
     const matched=[];
     for(const kw of (r.keywords||[])){
       const ck=String(kw||'').trim();
-      if(ck && lowered.includes(ck.toLowerCase())) matched.push(ck);
+      if(ck && hwKeywordMatches(lowered,ck)) matched.push(ck);
     }
     const shouldSelect=!!(r.always_select || matched.length>0);
     out.push({rule:r, matchedKeywords:matched, shouldSelect, selected:shouldSelect});
@@ -5809,21 +5994,24 @@ function hwUpdatePlanSendButton(){
   btn.textContent=`선택한 ${count}개 방 ${action} (Ctrl+Enter)`;
 }
 async function loadHiworksConfig(){
-  if(!isDesktopApp()) return;
+  if(!isDesktopApp()) return false;
   try{
-    const res=await fetch('/api/hiworks/config',{cache:'no-store'});
-    if(!res.ok) return;
+    const res=await fetch('/api/hiworks/config',{cache:'no-store',headers:desktopApiHeaders(false)});
+    if(!res.ok) return false;
     const data=await res.json();
     if(data && data.config){
       hiworksConfig=data.config;
+      hiworksConfigLoaded=true;
       hwSyncSafetyModeUI();
+      return true;
     }
   }catch(_){}
+  return false;
 }
 async function saveHiworksConfigObj(cfg){
   const res=await fetch('/api/hiworks/config',{
     method:'POST',
-    headers:{'Content-Type':'application/json'},
+    headers:desktopApiHeaders(true),
     body:JSON.stringify({config:cfg})
   });
   if(!res.ok){
@@ -5831,19 +6019,45 @@ async function saveHiworksConfigObj(cfg){
     throw new Error(msg||'저장 실패');
   }
   const data=await res.json();
-  if(data && data.config) hiworksConfig=data.config;
+  if(data && data.config){
+    hiworksConfig=data.config;
+    hiworksConfigLoaded=true;
+  }
   hwSyncSafetyModeUI();
   return hiworksConfig;
 }
+function hwShowStatusFeedback(msg){
+  const resBox=document.getElementById('hwPlanResultBox');
+  if(resBox && document.getElementById('hiworksPlanOverlay')?.classList.contains('open')){
+    resBox.textContent=msg;
+    resBox.classList.add('show');
+  }
+  const statusEl=document.getElementById('hwSettingsStatus');
+  if(statusEl && document.getElementById('hiworksSettingsOverlay')?.classList.contains('open')){
+    statusEl.textContent=msg;
+  }
+}
 async function toggleHiworksSafetyMode(){
   if(!isDesktopApp()) return;
+  if(!hiworksConfigLoaded){
+    await loadHiworksConfig();
+    if(!hiworksConfigLoaded){
+      hwShowStatusFeedback('⚠️ 하이웍스 설정을 불러오지 못해 모드를 변경할 수 없습니다.');
+      return;
+    }
+  }
+  const prev=!!hiworksConfig.safety_mode_paste_only;
   const next=hwCloneConfig(hiworksConfig);
-  next.safety_mode_paste_only=!next.safety_mode_paste_only;
+  next.safety_mode_paste_only=!prev;
   hiworksConfig.safety_mode_paste_only=next.safety_mode_paste_only;
   hwSyncSafetyModeUI();
   try{
     await saveHiworksConfigObj(next);
-  }catch(_){}
+  }catch(_){
+    hiworksConfig.safety_mode_paste_only=prev;
+    hwSyncSafetyModeUI();
+    hwShowStatusFeedback('❌ 전송 모드 저장에 실패하여 이전 상태로 복원했습니다.');
+  }
 }
 function renderHiworksPlanRooms(){
   const listEl=document.getElementById('hwPlanRoomList');
@@ -5901,7 +6115,7 @@ function onHwPlanTextInput(){
 async function refreshHiworksPlanStatuses(){
   if(!isDesktopApp()) return;
   try{
-    const res=await fetch('/api/hiworks/windows',{cache:'no-store'});
+    const res=await fetch('/api/hiworks/windows',{cache:'no-store',headers:desktopApiHeaders(false)});
     if(!res.ok){ hwPlanWindows=[]; }
     else {
       const data=await res.json();
@@ -5915,6 +6129,8 @@ async function refreshHiworksPlanStatuses(){
 function openHiworksPlanModal(rawText, rulesOverride){
   if(!isDesktopApp()) return;
   if(hwPlanAutoCloseTimer){clearTimeout(hwPlanAutoCloseTimer);hwPlanAutoCloseTimer=null;}
+  const setEl=document.getElementById('hiworksSettingsOverlay');
+  if(setEl) setEl.style.zIndex='';
   let text=rawText;
   if(typeof text!=='string'){
     flushAllImeGuards();
@@ -5947,7 +6163,17 @@ function closeHiworksPlanModal(){
 }
 async function executeHiworksPlanSend(){
   if(hwPlanSending || !isDesktopApp()) return;
-  const selectedRooms=hwPlanRoomStates.filter(st=>st.selected).map(st=>st.rule.room_name);
+  flushAllImeGuards();
+  const seenRoomKeys=new Set();
+  const selectedRooms=[];
+  hwPlanRoomStates.forEach(st=>{
+    if(!st.selected) return;
+    const name=String(st.rule.room_name||'').trim();
+    const key=hwNormalizeRoomTitle(name).toLowerCase();
+    if(!name || !key || seenRoomKeys.has(key)) return;
+    seenRoomKeys.add(key);
+    selectedRooms.push(name);
+  });
   const message=(document.getElementById('hwPlanTextarea')?.value||'').trim();
   const resBox=document.getElementById('hwPlanResultBox');
   if(!selectedRooms.length){
@@ -5970,7 +6196,7 @@ async function executeHiworksPlanSend(){
     const pasteOnly=!!hiworksConfig.safety_mode_paste_only;
     const res=await fetch('/api/hiworks/send',{
       method:'POST',
-      headers:{'Content-Type':'application/json'},
+      headers:desktopApiHeaders(true),
       body:JSON.stringify({
         rooms:selectedRooms,
         message:message,
@@ -5998,9 +6224,10 @@ async function executeHiworksPlanSend(){
       resBox.textContent=lines.length?lines.join('\n'):'전송 결과가 없습니다.';
       resBox.classList.add('show');
     }
-    hwPlanSending=false;
     await refreshHiworksPlanStatuses();
-    if(!pasteOnly && results.length && results.every(r=>r.status==='sent')){
+    if(!pasteOnly && results.length && results.every(r=>r.status==='sent') &&
+       document.getElementById('hiworksPlanOverlay')?.classList.contains('open')){
+      if(hwPlanAutoCloseTimer){clearTimeout(hwPlanAutoCloseTimer);hwPlanAutoCloseTimer=null;}
       hwPlanAutoCloseTimer=setTimeout(()=>closeHiworksPlanModal(),1200);
     }
   }catch(err){
@@ -6049,21 +6276,31 @@ function deleteHiworksRule(idx){
   renderHiworksRuleEditor();
 }
 function addHiworksRuleFromBar(){
+  flushAllImeGuards();
   const nameEl=document.getElementById('hwNewRoomName');
   const kwEl=document.getElementById('hwNewRoomKeywords');
+  const statusEl=document.getElementById('hwSettingsStatus');
   const name=(nameEl?.value||'').trim();
   if(!name) return;
+  const normKey=hwNormalizeRoomTitle(name).toLowerCase();
+  if(hwEditableRules.some(r=>hwNormalizeRoomTitle(r.room_name).toLowerCase()===normKey)){
+    if(statusEl) statusEl.textContent=`⚠️ '${name}' 방은 이미 목록에 있습니다.`;
+    if(nameEl) nameEl.focus();
+    return;
+  }
   const kws=(kwEl?.value||'').split(',').map(k=>k.trim()).filter(Boolean);
   hwEditableRules.push({room_name:name,keywords:kws,always_select:false,enabled:true});
   if(nameEl) nameEl.value='';
   if(kwEl) kwEl.value='';
+  if(statusEl) statusEl.textContent=`'${name}' 방을 규칙 목록에 추가했습니다.`;
   renderHiworksRuleEditor();
 }
 function quickAddHiworksRoomFromScan(title){
   const cleaned=hwNormalizeRoomTitle(title);
   if(!cleaned) return;
   const statusEl=document.getElementById('hwSettingsStatus');
-  if(hwEditableRules.some(r=>r.room_name===cleaned)){
+  const normKey=cleaned.toLowerCase();
+  if(hwEditableRules.some(r=>hwNormalizeRoomTitle(r.room_name).toLowerCase()===normKey)){
     if(statusEl) statusEl.textContent=`'${cleaned}' 방은 이미 목록에 있습니다.`;
     return;
   }
@@ -6077,7 +6314,7 @@ async function scanHiworksWindows(){
   const includeAll=!!document.getElementById('hwScanIncludeAll')?.checked;
   listEl.innerHTML='<div class="hw-empty">열린 창을 스캔하는 중...</div>';
   try{
-    const res=await fetch('/api/hiworks/windows'+(includeAll?'?all=1':''),{cache:'no-store'});
+    const res=await fetch('/api/hiworks/windows'+(includeAll?'?all=1':''),{cache:'no-store',headers:desktopApiHeaders(false)});
     if(!res.ok) throw new Error('scan failed');
     const data=await res.json();
     const wins=Array.isArray(data.windows)?data.windows:[];
@@ -6127,25 +6364,42 @@ async function openHiworksSettingsModal(defaultTab){
   if(statusEl) statusEl.textContent='🔒 환자 정보는 저장하지 않으며 100% 로컬에서만 동작합니다.';
   renderHiworksRuleEditor();
   switchHiworksSettingsTab(defaultTab==='conn'?'conn':'rules');
-  document.getElementById('hiworksSettingsOverlay')?.classList.add('open');
+  const setEl=document.getElementById('hiworksSettingsOverlay');
+  if(setEl){
+    const planOpen=document.getElementById('hiworksPlanOverlay')?.classList.contains('open');
+    setEl.style.zIndex=planOpen?'275':'';
+    setEl.classList.add('open');
+  }
 }
 function closeHiworksSettingsModal(){
-  document.getElementById('hiworksSettingsOverlay')?.classList.remove('open');
+  const setEl=document.getElementById('hiworksSettingsOverlay');
+  if(setEl){
+    setEl.classList.remove('open');
+    setEl.style.zIndex='';
+  }
 }
 function openSampleHiworksPlanModal(){
   openHiworksPlanModal(HW_SAMPLE_PLAN_TEXT,hwEditableRules);
 }
 async function saveHiworksSettings(){
+  flushAllImeGuards();
   const btn=document.getElementById('hwSettingsSaveBtn');
   const statusEl=document.getElementById('hwSettingsStatus');
-  const cleanedRules=hwEditableRules
-    .map(r=>({
-      room_name:String(r.room_name||'').trim(),
+  const seenRoomKeys=new Set();
+  const cleanedRules=[];
+  for(const r of hwEditableRules){
+    const roomName=String(r.room_name||'').trim();
+    if(!roomName) continue;
+    const normKey=hwNormalizeRoomTitle(roomName).toLowerCase();
+    if(!normKey || seenRoomKeys.has(normKey)) continue;
+    seenRoomKeys.add(normKey);
+    cleanedRules.push({
+      room_name:roomName,
       keywords:(r.keywords||[]).map(k=>String(k||'').trim()).filter(Boolean),
       always_select:!!r.always_select,
       enabled:!!r.enabled
-    }))
-    .filter(r=>r.room_name);
+    });
+  }
   const procKws=(document.getElementById('hwOptProcKeywords')?.value||'')
     .split(',').map(k=>k.trim()).filter(Boolean);
   const offsetRaw=parseInt(document.getElementById('hwOptBottomOffset')?.value,10);
@@ -6175,44 +6429,50 @@ async function saveHiworksSettings(){
     if(btn) btn.disabled=false;
   }
 }
+function openHiworksManualModal(){
+  const settingsBtn=document.getElementById('hwManualOpenSettingsBtn');
+  if(settingsBtn) settingsBtn.style.display=isDesktopApp()?'inline-block':'none';
+  document.getElementById('hiworksManualOverlay')?.classList.add('open');
+}
+function closeHiworksManualModal(){
+  document.getElementById('hiworksManualOverlay')?.classList.remove('open');
+}
 function bindHiworksGlobalEvents(){
   if(hwKeybound) return;
   hwKeybound=true;
   document.addEventListener('keydown',e=>{
-    const planOpen=document.getElementById('hiworksPlanOverlay')?.classList.contains('open');
-    const setOpen=document.getElementById('hiworksSettingsOverlay')?.classList.contains('open');
+    const manualEl=document.getElementById('hiworksManualOverlay');
+    const planEl=document.getElementById('hiworksPlanOverlay');
+    const setEl=document.getElementById('hiworksSettingsOverlay');
+    const manualOpen=manualEl?.classList.contains('open');
+    const planOpen=planEl?.classList.contains('open');
+    const setOpen=setEl?.classList.contains('open');
+    const setAbovePlan=setOpen && Number(setEl?.style.zIndex||0) > 270;
     if(e.key==='Escape'){
-      if(setOpen){e.preventDefault();closeHiworksSettingsModal();}
-      else if(planOpen && !hwPlanSending){e.preventDefault();closeHiworksPlanModal();}
-    } else if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && planOpen && !setOpen){
+      if(manualOpen){
+        e.preventDefault();closeHiworksManualModal();
+      } else if(planOpen && !setAbovePlan){
+        if(!hwPlanSending){e.preventDefault();closeHiworksPlanModal();}
+      } else if(setOpen){
+        e.preventDefault();closeHiworksSettingsModal();
+      }
+    } else if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && planOpen && !setAbovePlan && !manualOpen){
       e.preventDefault();
       executeHiworksPlanSend();
-    }
-  });
-  // 안전모드로 붙여넣기 후 통합차트 창으로 복귀하면 항상 위 상태 재적용
-  window.addEventListener('focus',()=>{
-    if(isDesktopApp() && alwaysOnTopState){
-      fetch('/api/always-on-top',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({enabled:true})
-      }).catch(()=>{});
     }
   });
 }
 
 // ── 초기화 (render는 마지막에 한 번만) ──
 (function(){
-  // 0. 데스크톱 앱 전용 버튼 표시
+  // 0. 하이웍스 매뉴얼 단축키(Esc) 및 데스크톱 앱 전용 버튼 표시
+  bindHiworksGlobalEvents();
   if(isDesktopApp()){
-    const pinBtn=document.getElementById('pinTopBtn');
-    if(pinBtn) pinBtn.style.display='inline-block';
     ['hiworksModeBtn','hiworksSettingsBtn','btnPlanSend'].forEach(id=>{
       const el=document.getElementById(id);
       if(el) el.style.display='inline-block';
     });
     hwSyncSafetyModeUI();
-    bindHiworksGlobalEvents();
     loadHiworksConfig();
   }
 
@@ -6236,7 +6496,11 @@ function bindHiworksGlobalEvents(){
   const savedDoctor=localStorage.getItem('doctorName');
   if(dn&&savedDoctor) dn.value=savedDoctor;
 
-  // 2-2. C/C 부위별 서식 바 및 NRS·ROM 버튼 생성
+  // 2-2. C/C 기본 라벨 보존 · 부위별 서식 바 및 NRS·ROM 버튼 생성
+  document.querySelectorAll('#ccList .cc-item').forEach(item=>{
+    const lbl=item.querySelector('.cc-label');
+    if(lbl&&!item.dataset.defaultLabel) item.dataset.defaultLabel=lbl.textContent.trim();
+  });
   initCCPresets();
   initCCExtra();
 
