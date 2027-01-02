@@ -41,10 +41,30 @@
     - `POST /api/always-on-top` (`📌 항상 위` 창 고정 토글)
     - `POST /api/open-url` (업데이트 배너 클릭 시 기본 브라우저로 GitHub URL 열기 — `https://github.com/tardisdoctordalek-wq/tonghap-chart/` 도메인만 허용)
     - `GET/POST /api/cc-presets` (`desktop/presets.go`, `%LOCALAPPDATA%\TonghapChart\cc-presets.json`에 C/C 부위별·특이사항·P/H 서식 원자적 파일 저장 및 `.bak` 복구 지원)
+    - `GET/POST /api/hiworks/config` (`desktop/hiworks_config.go`, `%LOCALAPPDATA%\TonghapChart\hiworks-config.json`에 하이웍스 방 규칙·전송 옵션 원자적 저장 및 `.bak` 복구, 환자 정보·Plan 본문 미저장)
+    - `GET /api/hiworks/windows` (`desktop/hiworks_sender.go`, 열려 있거나 최소화된 창 스캔, `?all=1` 전체 프로그램 표시)
+    - `POST /api/hiworks/send` (`desktop/hiworks_sender.go` + `desktop/hiworks_win32_windows.go`, 선택 채팅방 순차 전송 및 전송 중 `📌 항상 위` 임시 해제·복원 연동)
   - `desktop/clipboard_windows.go`: Win32 `user32.dll` / `kernel32.dll` / `shcore.dll` / `shell32.dll` 직접 호출 (`runtime.LockOSThread()`로 클립보드 스레드 안전성 보장)
+  - `desktop/hiworks_win32_windows.go`: 순수 Go Win32 `syscall.NewLazyDLL` 기반 창 탐색(`EnumWindows` 콜백 `sync.Once` 1회 등록)·포커스 전환·`SendInput`(64비트 `INPUT` 40바이트 크기 컴파일 타임 검증)·클립보드 읽기(`RtlMoveMemory` 사용)
   - `desktop/embed_html.go`: 빌드 시 최신 `*통합차트.html`을 `desktop/chart.html`로 복사해 `//go:embed` 임베드
   - `desktop/winres/`: 병원 로고 기반 다중 해상도 아이콘(`app.ico`, 브랜드 컬러 `#6D9475` 세이지그린 + 화이트 심볼, `IconId: 1`), `PerMonitorV2` DPI 매니페스트, Windows 파일 속성 메타데이터(`winres.json`). HTML에도 동일 디자인 인라인 SVG 파비콘 포함.
 - **`.exe` 중심 GitHub 릴리즈 정책**:
   - 앞으로 배포는 **Windows `.exe` 중심**으로 진행합니다.
   - GitHub 릴리즈(`v8.x`)를 게시하면 `.github/workflows/build-windows.yml`이 `windows-latest`에서 `go-winres` + `go build -ldflags "-H=windowsgui -s -w"`로 `YYMMDD 통합차트.exe`를 자동 빌드해 릴리즈에 첨부합니다. (`.github/workflows/release-asset.yml`이 HTML도 함께 첨부)
+  - 사전 테스트 요청 시에는 릴리즈를 만들지 않고 `feat/**` 브랜치 푸시로 `.github/workflows/build-windows.yml`의 Actions 아티팩트(`tonghap-chart-windows-exe`)를 먼저 제공한 뒤, 사용자 확인 후 `main` 머지 및 `v8.x` 릴리즈를 게시합니다.
   - 앱 실행 시 `checkLatestRelease()`가 `APP_VERSION`과 최신 릴리즈 태그를 비교해 새 버전이 있으면 상단 알림 배너를 표시하며, `.exe` 및 HTML 모두 클릭 시 바로 파일을 다운로드하지 않고 GitHub 릴리즈 페이지로 안내합니다 (`.exe` 모드에서는 기본 브라우저로 릴리즈 페이지 열기).
+- **로컬 Linux Go 검증 주의사항**:
+  - `desktop/go.mod`에는 의도적으로 `go-webview2`를 추가하지 않습니다(CI에서 `go get github.com/jchv/go-webview2@latest && go mod tidy` 수행).
+  - 로컬 Linux에서 검증할 때는 최신 `*통합차트.html`을 `desktop/chart.html`로 임시 복사한 뒤 `go test -v ./...` 및 `main.go`를 제외한 `GOOS=windows GOARCH=amd64 go vet` / `go test -c -o /dev/null`로 확인하고 `desktop/chart.html`을 삭제합니다.
+
+## 4. 하이웍스(Hiworks) Plan 다중 전송 규칙 (`v8.3`~)
+- **버튼 역할 분리 (확정 UX)**:
+  - **`치료플랜 복사` (`copyChart`)**: 항상 **클립보드 복사만** 수행합니다 (복사 시 자동 팝업 옵션은 불필요하여 제거됨).
+  - **`💬 하이웍스 전송`**: 데스크톱 앱(`.exe`) 전용 버튼으로, 클릭 시 키워드 매칭 기반 Plan 다중 전송 확인 팝업(`#hiworksPlanOverlay`)을 엽니다.
+- **초기 기본값**:
+  - 전송 모드: **안전모드(`safety_mode_paste_only: true`, 붙여넣기만 / Enter 직접 입력)** 기본 활성화. 상단 배지(`🛡️ 안전모드` ↔ `⚡ 즉시전송`) 및 팝업 하단에서 원클릭 토글 가능.
+  - 기본 채팅방 규칙 3개: `xr방`(`x-ray, xr, 촬영, CT, MRI`), `진료실`(`액팅, 침, 부항, 약침, 추나`), `입퇴원방`(`입원수속, 퇴원예정, 퇴원, 입원기한`). 상단 `💬 하이웍스 설정`(`#hiworksSettingsOverlay`)에서 자유 편집·추가·삭제 가능.
+- **오발송 방지 안전장치**:
+  - `Ctrl+F` 검색 미사용 — 열려 있거나 최소화된 개별 채팅방 창만 탐색(미확인 카운터 `(N)`/`[N]` 제거 후 정확 일치 → 부분 일치 순, 메인창 제목 제외, 닫힌 방 건너뜀).
+  - `Ctrl+V` 직전(1차) · `Enter` 직전(2차) **2중 포커스 검증**(HWND·프로세스명·창 제목 확인, 포커스 탈취 시 즉시 중단), 다중 전송 완료 후 클립보드 원복.
+  - 안전모드에서는 붙여넣기 후 하이웍스 창에 포커스를 유지하고, 통합차트 창으로 복귀(`window.focus`) 시 기존 `📌 항상 위` 상태를 재적용합니다.
